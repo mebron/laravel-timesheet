@@ -1,0 +1,5 @@
+providers:
+  - Mebron\Timesheet\TimesheetServiceProvider
+
+workbench:
+  install: true

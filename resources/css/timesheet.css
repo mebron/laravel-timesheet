@@ -1,0 +1,71 @@
+.timesheet-toolbar,
+.timesheet-stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+}
+
+.timesheet-stats {
+    gap: 1.5rem;
+}
+
+.timesheet-duration {
+    font-variant-numeric: tabular-nums;
+}
+
+.timesheet-grid-scroll,
+.timesheet-report-scroll {
+    overflow-x: auto;
+}
+
+.timesheet-grid {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.timesheet-grid th,
+.timesheet-grid td {
+    padding: .65rem .55rem;
+    border-block-end: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+    text-align: start;
+    vertical-align: top;
+}
+
+.timesheet-grid thead th:not(:first-child),
+.timesheet-grid td {
+    text-align: end;
+    white-space: nowrap;
+}
+
+.timesheet-context {
+    display: block;
+    font-size: .825em;
+    font-weight: normal;
+}
+
+.timesheet-mobile-list {
+    display: none;
+}
+
+.timesheet-entry + .timesheet-entry {
+    margin-block-start: .75rem;
+    padding-block-start: .75rem;
+    border-block-start: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.timesheet-note {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+@media (max-width: 767px) {
+    .timesheet-grid-scroll {
+        display: none;
+    }
+
+    .timesheet-mobile-list {
+        display: grid;
+        gap: .75rem;
+    }
+}

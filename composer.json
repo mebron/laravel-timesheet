@@ -1,0 +1,61 @@
+{
+    "name": "mebron/laravel-timesheet",
+    "description": "Consulting timesheet foundation for Laravel with optional Filament integration.",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": "~8.4.0",
+        "dompdf/dompdf": "^3.1",
+        "illuminate/database": "^13.0",
+        "illuminate/support": "^13.0",
+        "openspout/openspout": "^4.33"
+    },
+    "require-dev": {
+        "filament/filament": "^5.0",
+        "larastan/larastan": "^3.0",
+        "laravel/pint": "^1.0",
+        "livewire/livewire": "^4.0",
+        "orchestra/testbench": "^11.0",
+        "pestphp/pest": "^4.0"
+    },
+    "suggest": {
+        "filament/filament": "Install Filament 5 for the optional panel integration when available.",
+        "livewire/livewire": "Install Livewire 4 with the optional Filament integration."
+    },
+    "autoload": {
+        "psr-4": {
+            "Mebron\\Timesheet\\Database\\Factories\\": "database/factories/",
+            "Mebron\\Timesheet\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Mebron\\Timesheet\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Mebron\\Timesheet\\TimesheetServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "test": "pest",
+        "lint": "pint --test",
+        "analyse": "phpstan analyse --no-progress",
+        "workbench": "testbench",
+        "check": [
+            "@composer validate --strict",
+            "@test",
+            "@lint",
+            "@analyse"
+        ]
+    }
+}

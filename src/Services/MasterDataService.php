@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Mebron\Timesheet\Services;
+
+use DomainException;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Mebron\Timesheet\Enums\Capability;
+use Mebron\Timesheet\Enums\ClientType;
+use Mebron\Timesheet\Models\Client;
+use Mebron\Timesheet\Models\Project;
+use Mebron\Timesheet\Models\Task;
+use Mebron\Timesheet\Models\TimeEntry;
+use Mebron\Timesheet\Models\TimerSession;
+use Mebron\Timesheet\Support\HostUser;
+
+final readonly class MasterDataService
+{
+    public function __construct(
+        private TimesheetAccess $access,
+        private HostUser $host,
+        private AuditLog $audit,
+        private WriteRateLimiter $rateLimiter,
+    ) {}
+
+    public function saveClient(Authenticatable $actor, ?int $id, string $name, string $code): Client
+    {
+        $this->authorize($actor);
+        $this->rateLimiter->consume($actor);
+        $data = $this->labels($name, $code);
+
+        return DB::transaction(function () use ($actor, $id, $data): Client {
+            $client = $id === null ? new Client : Client::query()->lockForUpdate()->findOrFail($id);
+
+            if ($id === null) {
+                $client->forceFill(['type' => ClientType::External]);
+            }
+
+            $client->forceFill($data)->save();
+            $this->audit->record($actor, $client, $id === null ? 'created' : 'updated');
+
+            return $client;
+        }, 3);
+    }
+
+    public function saveProject(Authenticatable $actor, ?int $id, int $clientId, string $name, string $code): Project
+    {
+        $this->authorize($actor);
+        $this->rateLimiter->consume($actor);
+        $data = $this->labels($name, $code);
+
+        return DB::transaction(function () use ($actor, $id, $clientId, $data): Project {
+            $project = $id === null ? new Project : Project::query()->lockForUpdate()->findOrFail($id);
+            $client = Client::query()->lockForUpdate()->findOrFail($clientId);
+            $this->requireActive($client);
+
+            if ($id !== null && (int) $project->getAttribute('client_id') !== $clientId
+                && (TimeEntry::query()->whereHas('task', fn ($task) => $task->where('project_id', $id))->exists()
+                    || TimerSession::query()->whereHas('task', fn ($task) => $task->where('project_id', $id))->exists())) {
+                throw new DomainException('A project with historical time or an open timer cannot change client.');
+            }
+
+            $project->forceFill($data + ['client_id' => $clientId])->save();
+            $this->audit->record($actor, $project, $id === null ? 'created' : 'updated');
+
+            return $project;
+        }, 3);
+    }
+
+    public function saveTask(Authenticatable $actor, ?int $id, int $projectId, string $name, string $code): Task
+    {
+        $this->authorize($actor);
+        $this->rateLimiter->consume($actor);
+        $data = $this->labels($name, $code);
+
+        return DB::transaction(function () use ($actor, $id, $projectId, $data): Task {
+            $task = $id === null ? new Task : Task::query()->lockForUpdate()->findOrFail($id);
+            $project = Project::query()->lockForUpdate()->findOrFail($projectId);
+            $this->requireActive($project);
+            $this->requireActive($project->client()->lockForUpdate()->firstOrFail());
+
+            if ($id !== null && (int) $task->getAttribute('project_id') !== $projectId) {
+                if (TimeEntry::query()->where('task_id', $id)->exists() || TimerSession::query()->where('task_id', $id)->exists()) {
+                    throw new DomainException('A task with historical time or an open timer cannot change project.');
+                }
+
+                if (DB::table('timesheet_task_user')->where('task_id', $id)->whereNotIn(
+                    'user_id', DB::table('timesheet_project_user')->select('user_id')->where('project_id', $projectId),
+                )->exists()) {
+                    throw new DomainException('Existing task members must belong to the destination project.');
+                }
+            }
+
+            $task->forceFill($data + ['project_id' => $projectId])->save();
+            $this->audit->record($actor, $task, $id === null ? 'created' : 'updated');
+
+            return $task;
+        }, 3);
+    }
+
+    public function archive(Authenticatable $actor, Client|Project|Task $record): void
+    {
+        $this->authorize($actor);
+        $this->rateLimiter->consume($actor);
+
+        DB::transaction(function () use ($actor, $record): void {
+            $locked = $record->newQuery()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->getAttribute('archived_at') === null) {
+                $locked->forceFill(['archived_at' => now('UTC')])->save();
+                $this->audit->record($actor, $locked, 'archived');
+            }
+        }, 3);
+    }
+
+    /** @param list<int> $ids */
+    public function setProjectMembers(Authenticatable $actor, int $projectId, array $ids): void
+    {
+        $this->authorize($actor);
+        $this->rateLimiter->consume($actor);
+
+        DB::transaction(function () use ($actor, $projectId, $ids): void {
+            $project = Project::query()->lockForUpdate()->findOrFail($projectId);
+
+            if ($this->host->model()->newQuery()->whereKey($ids)->count() !== count(array_unique($ids))) {
+                throw new DomainException('Every member must be an existing host user.');
+            }
+
+            $project->users()->sync($ids);
+            DB::table('timesheet_task_user')->whereIn(
+                'task_id', Task::query()->select('id')->where('project_id', $projectId),
+            )->whereNotIn('user_id', $ids)->delete();
+            $this->audit->record($actor, $project, 'members_updated', metadata: ['member_count' => count(array_unique($ids))]);
+        }, 3);
+    }
+
+    /** @param list<int> $ids */
+    public function setTaskMembers(Authenticatable $actor, int $projectId, int $taskId, array $ids): void
+    {
+        $this->authorize($actor);
+        $this->rateLimiter->consume($actor);
+
+        DB::transaction(function () use ($actor, $projectId, $taskId, $ids): void {
+            $task = Task::query()->where('project_id', $projectId)->lockForUpdate()->findOrFail($taskId);
+            $project = $task->project()->lockForUpdate()->firstOrFail();
+
+            if ($project->users()->whereKey($ids)->count() !== count(array_unique($ids))) {
+                throw new DomainException('Every task member must belong to its project.');
+            }
+
+            $task->users()->sync($ids);
+            $this->audit->record($actor, $task, 'members_updated', metadata: ['member_count' => count(array_unique($ids))]);
+        }, 3);
+    }
+
+    private function authorize(Authenticatable $actor): void
+    {
+        if (! $this->access->allows($actor, Capability::Manage)) {
+            throw new AuthorizationException;
+        }
+    }
+
+    /** @return array{name: string, code: string} */
+    private function labels(string $name, string $code): array
+    {
+        $name = trim($name);
+        $code = strtoupper(trim($code));
+
+        Validator::make(['name' => $name, 'code' => $code], [
+            'name' => ['required', 'max:255'],
+            'code' => ['required', 'max:64', 'regex:/\\A[A-Z0-9][A-Z0-9_-]*\\z/'],
+        ])->validate();
+
+        return ['name' => $name, 'code' => $code];
+    }
+
+    private function requireActive(Client|Project $record): void
+    {
+        if ($record->getAttribute('archived_at') !== null) {
+            throw new DomainException('The destination is archived.');
+        }
+    }
+}

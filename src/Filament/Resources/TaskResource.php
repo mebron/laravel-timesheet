@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Mebron\Timesheet\Filament\Resources;
+
+use Filament\Forms\Components\Select;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
+use Mebron\Timesheet\Filament\Resources\Pages\ListTasks;
+use Mebron\Timesheet\Models\Project;
+use Mebron\Timesheet\Models\Task;
+use Mebron\Timesheet\Services\MasterDataService;
+
+/** @extends MasterResource<Task> */
+final class TaskResource extends MasterResource
+{
+    protected static ?string $model = Task::class;
+
+    protected static ?string $slug = 'timesheet/tasks';
+
+    protected static function nameKey(): string
+    {
+        return 'task';
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListTasks::route('/')];
+    }
+
+    protected static function fields(): array
+    {
+        return [
+            Select::make('project_id')->label(__('timesheet::ui.project'))->required()->searchable()
+                ->getSearchResultsUsing(function (string $search): array {
+                    self::actor();
+
+                    return Project::query()->whereNull('archived_at')->whereLike('name', '%'.$search.'%')
+                        ->orderBy('name')->limit(30)->pluck('name', 'id')->all();
+                })
+                ->getOptionLabelUsing(function (mixed $value): ?string {
+                    self::actor();
+                    $name = Project::query()->whereKey($value)->value('name');
+
+                    return is_string($name) ? $name : null;
+                }),
+            ...parent::fields(),
+        ];
+    }
+
+    protected static function persist(Authenticatable $actor, ?Model $record, array $data): void
+    {
+        app(MasterDataService::class)->saveTask(
+            $actor,
+            $record === null ? null : (int) $record->getKey(),
+            (int) $data['project_id'],
+            (string) $data['name'],
+            (string) $data['code'],
+        );
+    }
+}

@@ -1,0 +1,19 @@
+{
+    "name": "mebron/timesheet-core-smoke",
+    "description": "Isolated Laravel host for the Phase 1 core smoke check.",
+    "license": "proprietary",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../../..",
+            "options": {
+                "symlink": true,
+                "versions": {"mebron/laravel-timesheet": "0.1.0"}
+            }
+        }
+    ],
+    "require": {
+        "laravel/framework": "^13.0",
+        "mebron/laravel-timesheet": "0.1.0"
+    }
+}
