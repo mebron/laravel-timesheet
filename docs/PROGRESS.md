@@ -33,8 +33,8 @@ Initial state: no implementation verified. Repository reported created by owner;
 | T27 | complete | — | Config-only installer, clean core boot, config cache and schema smoke verified. |
 | T28 | complete | — | Write limits, guarded panel scope, export rechecks and no-advisory audit verified. |
 | T29 | complete | — | Synthetic performance gate, desktop and mobile browser review, and PDF rendering checks passed. |
-| T30 | awaiting owner | — | Local release checks passed. License, production assumptions and release approval await owner confirmation. |
-| T31 | pending | — | Separate host repository or path authorization required. |
+| T30 | technical work complete, awaiting owner | — | Private v1.0.0 candidate. Owner approval checklist below. |
+| T31 | cancelled | — | Finalized scope is the reusable Laravel package and its integrated Filament plugin. |
 
 ## Session log
 Append date, task, files changed, commands/results, decisions, outstanding blockers and next task. Never overwrite earlier evidence.
@@ -87,3 +87,21 @@ Append date, task, files changed, commands/results, decisions, outstanding block
 
 
 - **Browser and PDF review**. Published Filament assets into an isolated synthetic Laravel host using `filament:assets` (exit 0). A localhost Playwright run in Chromium verified desktop (1440 px) and mobile (390 px) layouts, keyboard focus, scoped cell drill-down and live XLSX/PDF downloads (exit 0). The first browser attempts exposed sandbox launch restrictions and incomplete HTTP bootstrap in the disposable fixture, both corrected before the final run. The mobile list includes the selected period total. `pdfinfo` identified a six-page A4 PDF with JavaScript absent. `pdftoppm -r 95 -png` rendered the sample, and visual inspection led to keeping short entry headings and notes together. Inspected the corrected pagination. The last conditional release item is owner confirmation for T30, followed by a separately authorized T31.
+
+### 2026-11-29 — Hosted release checks
+
+- [Initial GitHub Actions run](https://github.com/mebron/laravel-timesheet/actions/runs/46259500718) passed MySQL. Six Filament tests failed in the quality job because the clean Testbench checkout did not load the Filament providers.
+- Commit `3e0e46f` explicitly registers the installed Filament, Livewire, and Blade UI providers in the Filament test harness. `composer test -- tests/Filament` passed (exit 0, 7 tests and 89 assertions) and `composer lint` passed (exit 0).
+- [Hosted rerun](https://github.com/mebron/laravel-timesheet/actions/runs/46259658589) passed both quality and MySQL, including Workbench and the isolated core-host smoke. GitHub reported a nonblocking Node.js 20 deprecation warning for the checkout action. T30 awaits owner confirmation.
+
+### 2026-11-29 — Final package scope and v1.0.0 approval checklist
+
+T31 is cancelled. The package and its optional built-in Filament plugin are the deliverable. The workbench and isolated consumers are verification fixtures. Production consumers configure their own identity, branding and deployment. The copyright notice specifies Mebron Technologies Pvt Ltd and Proprietary — All Rights Reserved.
+
+- [x] Confirm the GitHub repository is private. `gh repo view mebron/laravel-timesheet --json nameWithOwner,isPrivate,viewerPermission,defaultBranchRef` returned `isPrivate=true`.
+- [x] Verify the Composer-installed core with Filament and Livewire absent. The isolated fixture resolved its dependencies and passed installation, migration, manual recording, the 900-second daily total, and cached boot. Both `php tests/Fixtures/core-host/smoke.php` invocations exited 0.
+- [x] Verify plugin registration and functionality, package checks and real MySQL concurrency. The [hosted quality gates](https://github.com/mebron/laravel-timesheet/actions/workflows/quality.yml) cover the Filament integration suite, Workbench and the core-host fixture. Earlier browser verification covered desktop, mobile, drill-down and both exports.
+- [x] Review dependencies and upgrade guidance. `composer audit --locked --no-interaction` exited 0 with no vulnerability advisories. No previous release tag exists in this checkout for an upgrade-from-tag test.
+- [ ] Owner approves the copyright notice and proprietary terms, and confirms contractual rights to reuse and distribute the package privately.
+- [ ] Owner confirms any first-consumer deployment settings, including identity and guard, time zone and week start, approval rules, and report status defaults. The package uses configurable defaults.
+- [ ] Owner approves tagging and publishing v1.0.0 through the authorized private distribution channel.

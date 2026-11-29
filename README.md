@@ -1,8 +1,8 @@
 # mebron/laravel-timesheet
 
-Laravel package for consulting timesheets, with an optional Filament panel integration. Authentication and user lifecycle belong to the host. A package installation serves one organization.
+Laravel package for consulting timesheets, with an optional Filament panel integration. Consuming applications own authentication, user management, branding and deployment. The workbench and isolated Laravel fixtures support package development and verification. A package installation serves one organization.
 
-The development target is PHP 8.4 and Laravel 13. The optional panel uses Filament 5 and Livewire 4. See the [product requirements](docs/PRD.md) and [progress ledger](docs/PROGRESS.md) for scope and verification. Private distribution is intended. License terms require owner confirmation before release.
+The development target is PHP 8.4 and Laravel 13. The optional panel uses Filament 5 and Livewire 4. See the [product requirements](docs/PRD.md) and [progress ledger](docs/PROGRESS.md) for scope and verification. The repository and distribution are private. The target is v1.0.0. Copyright © 2026 Mebron Technologies Pvt Ltd. The intended license is Proprietary — All Rights Reserved. Release and contractual reuse rights require owner approval before publication.
 
 ## Install in a Laravel host
 
@@ -34,6 +34,10 @@ Install Filament 5 and Livewire 4 in the host and configure the panel's authenti
 
 Set `panel_id` to that panel ID when the host uses multiple panels. Set `guard` if the panel uses a guard other than the default Laravel guard. The panel and Timesheet guards must match, and the panel must serve a single organization. Run `php artisan filament:assets` to publish panel assets, including the responsive timesheet styles.
 
+### Configuration and customization
+
+Use `config/timesheet.php` to set the organization timezone, ISO weekday for the start of the week, host user model, panel and guard, Gate ability names, feature toggles, and export and write limits. Configure branding and authentication in the consuming Filament panel. Override translated labels in the host's `lang/vendor/timesheet` directory.
+
 Excel and PDF downloads use the currently applied filters and are streamed to the requesting user. The service rechecks report and export permissions and project scope before delivery. Bound the date range and row counts in `export_limits`. The PDF has a separate row cap for rendering. Report and export totals can reflect changes made between requests.
 
 ### Upgrades
@@ -52,7 +56,7 @@ composer workbench -- about
 
 Run Pest with `composer test`, the Pint check with `composer lint`, and Larastan with `composer analyse`. Pass filters through Composer, for example `composer test -- --filter=ManualEntryTest`.
 
-The isolated Laravel fixture exercises package discovery, the install command and config cache with core dependencies only. Its first invocation writes the configuration cache and its second verifies the cached boot and clears it.
+The isolated Laravel fixture exercises package discovery, installation, migrations, manual recording and daily totals with core dependencies only. Its first invocation writes the configuration cache and its second verifies the cached boot and clears it. The Filament integration suite uses Testbench to exercise registration and panel actions.
 
 ```sh
 composer --working-dir=tests/Fixtures/core-host install

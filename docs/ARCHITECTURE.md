@@ -1,5 +1,5 @@
 # Architecture
-One private Composer library with optional Filament integration in the same repository. Core must boot without Filament installed. Declare optional UI dependencies in Composer suggestions and install as development dependencies for integration tests; verify supported Filament discovery mechanism. Do not register Filament classes from core provider when absent. Host explicitly registers plugin. Avoid requiring Shield; permission adapter uses host Gate/policy integration, deny by default. A standalone Laravel application consumes package separately.
+One private Composer library with optional Filament integration in the same repository. Core must boot without Filament installed. Declare optional UI dependencies in Composer suggestions and install as development dependencies for integration tests; verify supported Filament discovery mechanism. Do not register Filament classes from core provider when absent. Host explicitly registers plugin. Avoid requiring Shield; permission adapter uses host Gate/policy integration, deny by default. Consuming Laravel applications integrate the package in place and own authentication, user management, branding and deployment. The workbench and isolated Laravel fixtures exist exclusively for package development and verification. Production settings come from the consuming application.
 
 ## Layout
 ```

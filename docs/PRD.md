@@ -1,6 +1,6 @@
 # Product requirements
 ## Goal
-One place for consulting staff to track time across client companies, projects and tasks. Management understands allocation of staff time. One employee per entry; multiple clients per day. Package-first with a Filament UI and a separate host application.
+One place for consulting staff to track time across client companies, projects and tasks. Management understands allocation of staff time. One employee per entry; multiple clients per day. The deliverable is a reusable Laravel package with a built-in, optional Filament plugin. The package core runs independently of Filament. Consuming applications own authentication, user management, branding and deployment. The workbench and Laravel fixtures serve package development and verification.
 
 ## Source requirements (original brief)
 | ID | Requirement | Source page |
@@ -24,7 +24,7 @@ Management: summary widgets; one report page with grouping tabs Client / Employe
 Approvals (proposed in brief, adopted for v1): submit individual or bulk weekly entries, manager approves/returns, authorized reopen with reason, immutable approved records. Reports default to all finalized entries with explicit approval filter. No silent inclusion of running or unfinished entries.
 
 ## Non-goals
-Payroll, attendance, billing, GPS, screenshots, customer portal, mobile app, external CRM adapters, SaaS tenancy, exact Odoo pivot replication. No WebSockets required.
+Standalone application development, a separate host repository, payroll, attendance, billing, GPS, screenshots, customer portal, mobile app, external CRM adapters, SaaS tenancy, exact Odoo pivot replication. No WebSockets required.
 
 ## Success criteria
 All R01–R09 delivered; browser reload preserves timer; parallel starts cannot both succeed; unauthorized direct requests fail; same scoped filters yield same seconds in all reports and exports; approved entries cannot be altered without audited reopen; fresh host can install via documented steps.

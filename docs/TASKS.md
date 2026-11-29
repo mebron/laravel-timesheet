@@ -179,11 +179,9 @@ All tasks start pending. Dependencies are mandatory. Each task also satisfies AG
 ## T30 — Release candidate
 - Status: pending
 - Depends on: T29
-- Acceptance: Full release gates, changelog, verified compatibility and owner approval required before tag/publish.
+- Acceptance: Full technical release gates, changelog, verified compatibility, and a private v1.0.0 release checklist. Owner approval of release, license and reuse rights is required before tagging or publishing.
 - Evidence: tests, diff and recorded commands; no unresolved security failures.
 
 ## T31 — Standalone integration
-- Status: pending
-- Depends on: T30
-- Acceptance: Separate authorized host repository; Composer install, branding, auth, UAT and deployment plan; no automatic deployment.
-- Evidence: tests, diff and recorded commands; no unresolved security failures.
+- Status: cancelled due to the finalized package-only scope.
+- The workbench and isolated Laravel fixtures remain for package testing and integration verification.

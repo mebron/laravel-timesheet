@@ -12,8 +12,9 @@
 | D09 | Employee drafts editable; submitted/approved locked; returned editable; audited reopen | Client to confirm approval and self-approval rules; default prohibit self-approval |
 | D10 | Reports default all finalized statuses, optional status filter | Consistent totals; client to confirm accounting preference |
 | D11 | Internal is protected seeded client type, not magic name | Internal subtotal separated; still has projects/tasks |
-| D12 | Private proprietary package; no public release | Owner must confirm license text and reuse rights under client contract |
+| D12 | Private package targeting v1.0.0. Copyright owner is Mebron Technologies Pvt Ltd. Intended license is Proprietary — All Rights Reserved. | Owner must approve release, license and contractual reuse rights before tagging or publishing. |
 | D13 | Overlap checks for timer intervals; manual entries have duration only | Cannot infer manual overlap; reject daily aggregate above actual local day length, flag long running timers |
 | D14 | Single running or pending-finalization session per user | Simplifies concurrency; discard audited; no new timer until resolve |
+| D15 | Package-only scope with an optional built-in Filament plugin | Consuming applications own authentication, user management, branding and deployment. T31 is cancelled. Laravel fixtures are for package verification. |
 
-D05/D06/D09/D10/D13 are not explicitly prescribed in source. Defaults are usable for development; confirm before production. If host constraints differ, record an ADR and adjust tests before migration. No credentials or production records in package.
+Confirm the organization-specific defaults before production. If host constraints differ, record an ADR and adjust tests before migration. No credentials or production records in package.
