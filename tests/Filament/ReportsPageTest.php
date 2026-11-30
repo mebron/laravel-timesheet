@@ -53,6 +53,11 @@ it('filters manager reports and keeps drill-down within the visible projects', f
             ->not->toContain('Private activity');
         $page->unmountAction()->mountAction('drillDown', ['group' => $private->getAttribute('project_id')]);
         expect($page->instance()->getMountedAction()->getModalContent()->render())->not->toContain('Private activity');
+        $page->unmountAction()->set('filters.to', '2026-01-02')->call('applyFilters')
+            ->assertHasErrors(['filters.to'])
+            ->call('resetReportFilters')->assertHasNoErrors()
+            ->assertSet('filters.to', '2026-01-10')
+            ->assertSet('filters.status', null);
     } finally {
         $fixture->down();
     }

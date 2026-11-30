@@ -36,6 +36,9 @@ it('loads authorized master data and routes writes through the audited service',
 
         $client = Client::query()->where('code', 'EXAMPLE')->sole();
 
+        $component->callAction('create', data: ['name' => 'Duplicate', 'code' => 'EXAMPLE'])
+            ->assertHasActionErrors(['code'])->unmountAction();
+
         $component->callAction(TestAction::make('edit')->table($client), data: ['name' => 'Updated', 'code' => 'EXAMPLE'])
             ->assertHasNoActionErrors()
             ->callAction(TestAction::make('archive')->table($client))->assertHasNoActionErrors();

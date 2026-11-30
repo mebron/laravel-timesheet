@@ -25,6 +25,7 @@ final readonly class MasterDataService
         private HostUser $host,
         private AuditLog $audit,
         private WriteRateLimiter $rateLimiter,
+        private RoleSettingsService $roleSettings,
     ) {}
 
     public function saveClient(Authenticatable $actor, ?int $id, string $name, string $code): Client
@@ -44,6 +45,35 @@ final readonly class MasterDataService
             $this->audit->record($actor, $client, $id === null ? 'created' : 'updated');
 
             return $client;
+        }, 3);
+    }
+
+    public function setClientContact(Authenticatable $actor, int $clientId, ?int $userId): void
+    {
+        $this->authorize($actor);
+        $this->rateLimiter->consume($actor);
+
+        DB::transaction(function () use ($actor, $clientId, $userId): void {
+            $client = Client::query()->lockForUpdate()->findOrFail($clientId);
+            $contact = DB::table('timesheet_client_contacts')->where('client_id', $clientId);
+            $previousId = $contact->value('user_id');
+            $previous = $previousId === null ? null : (int) $previousId;
+            if ($previous === $userId) {
+                return;
+            }
+
+            if ($client->getAttribute('type') !== ClientType::External
+                || ($userId !== null && ! $this->roleSettings->users(contact: true, lockSettings: true)->whereKey($userId)->exists())) {
+                throw new DomainException('The selected client contact is not eligible.');
+            }
+
+            if ($userId === null) {
+                $contact->delete();
+            } else {
+                $contact->upsert(['client_id' => $clientId, 'user_id' => $userId], ['client_id'], ['user_id']);
+            }
+
+            $this->audit->record($actor, $client, 'contact_updated', metadata: ['previous_user_id' => $previous, 'user_id' => $userId]);
         }, 3);
     }
 
@@ -130,6 +160,7 @@ final readonly class MasterDataService
                 throw new DomainException('Every member must be an existing host user.');
             }
 
+            $this->validateNewStaff($ids, DB::table('timesheet_project_user')->where('project_id', $projectId)->pluck('user_id')->all());
             $project->users()->sync($ids);
             DB::table('timesheet_task_user')->whereIn(
                 'task_id', Task::query()->select('id')->where('project_id', $projectId),
@@ -152,9 +183,21 @@ final readonly class MasterDataService
                 throw new DomainException('Every task member must belong to its project.');
             }
 
+            $this->validateNewStaff($ids, DB::table('timesheet_task_user')->where('task_id', $taskId)->pluck('user_id')->all());
             $task->users()->sync($ids);
             $this->audit->record($actor, $task, 'members_updated', metadata: ['member_count' => count(array_unique($ids))]);
         }, 3);
+    }
+
+    /** @param list<int> $ids
+     * @param  array<array-key, mixed>  $currentIds
+     */
+    private function validateNewStaff(array $ids, array $currentIds): void
+    {
+        $new = array_values(array_diff(array_unique($ids), $currentIds));
+        if ($new !== [] && $this->roleSettings->users(lockSettings: true)->whereKey($new)->count() !== count($new)) {
+            throw new DomainException('New staff must match the configured staff role.');
+        }
     }
 
     private function authorize(Authenticatable $actor): void

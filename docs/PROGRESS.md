@@ -115,3 +115,13 @@ T31 is cancelled. The package and its optional built-in Filament plugin are the 
 
 - Replaced manual ID tags with a searchable multi-select that preloads up to 50 candidates. Projects list existing host users and tasks list members of their parent project. Existing selections resolve by ID, and assignment writes continue through the audited service.
 - `composer test -- --filter=MasterResourcesTest` passed (2 tests, 40 assertions). Full `composer test` passed (43 tests, 384 assertions; MySQL-only concurrency deferred). `composer lint` and `php vendor/bin/phpstan analyse --no-progress --debug` passed.
+
+### 2026-11-30 — Filament form refinement
+
+- Refined master-data forms, assignments, manual entries, timer dialogs, approval actions and report filters. Used responsive Filament grids, bounded searchable options, translated action labels and scoped validation. Duplicate codes appear on the code field. Report filters validate date order and can reset to defaults.
+- Full `composer test` passed (43 tests, 397 assertions; MySQL-only concurrency deferred). The final Filament rerun via `composer test -- tests/Filament` passed (8 tests, 125 assertions), and `composer lint` passed. Serial `php vendor/bin/phpstan analyse --no-progress --debug` passed. The synthetic localhost Chromium fixture verified manual entry, staff assignment and report filters at 1440 px and 390 px. Reviewed rendered screenshots at both widths.
+
+### 2026-11-30 — Staff and client contact role settings
+
+- Added guard-scoped role filters and optional external client contacts. The settings page requires `timesheet.manage`. Existing selections survive filter changes, new assignments are checked server-side, and client contacts confer no permissions.
+- `composer test` passed (44 tests, 421 assertions, one MySQL-only test deferred). `composer test -- --group=database` passed on disposable MySQL 8.4.7 (20 tests, 244 assertions), including the deferred concurrency test. Strict Composer validation, Pint, serial Larastan and workflow YAML validation passed. Both `php tests/Fixtures/core-host/smoke.php` invocations passed without Filament or Livewire.

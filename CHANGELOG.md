@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.3.0
+
+- Added role filters for staff assignments and optional links from client companies to existing host contacts.
+- Improved Timesheet forms with responsive layouts, clearer action labels, and inline validation.
+- Run `php artisan migrate` in the host application after upgrading to create the role settings and client contacts tables.
+
 ## v1.2.0
 
 - Added searchable staff selection with preloaded options for project and task assignments.

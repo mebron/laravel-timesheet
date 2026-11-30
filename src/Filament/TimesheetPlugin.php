@@ -11,6 +11,7 @@ use Filament\Support\Facades\FilamentAsset;
 use InvalidArgumentException;
 use Mebron\Timesheet\Filament\Pages\ReportsPage;
 use Mebron\Timesheet\Filament\Pages\ReviewPage;
+use Mebron\Timesheet\Filament\Pages\SettingsPage;
 use Mebron\Timesheet\Filament\Pages\TimesheetPage;
 use Mebron\Timesheet\Filament\Resources\ClientResource;
 use Mebron\Timesheet\Filament\Resources\ProjectResource;
@@ -37,7 +38,7 @@ final class TimesheetPlugin implements Plugin
             throw new InvalidArgumentException('The timesheet guard must match the selected Filament panel authentication guard.');
         }
 
-        $panel->pages([TimesheetPage::class, ReviewPage::class, ReportsPage::class]);
+        $panel->pages([TimesheetPage::class, ReviewPage::class, ReportsPage::class, SettingsPage::class]);
         $panel->resources([ClientResource::class, ProjectResource::class, TaskResource::class]);
         FilamentAsset::register([
             Css::make('timesheet', __DIR__.'/../../resources/css/timesheet.css')->loadedOnRequest(),

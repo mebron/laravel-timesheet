@@ -8,6 +8,8 @@ use DomainException;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Grid;
+use Illuminate\Validation\ValidationException;
 use Mebron\Timesheet\Filament\Support\TaskPicker;
 use Mebron\Timesheet\Services\TimerService;
 use Mebron\Timesheet\Support\RecordingScope;
@@ -17,7 +19,8 @@ trait ManagesTimer
     public function startTimerAction(): Action
     {
         return Action::make('startTimer')->label(__('timesheet::ui.start_timer'))
-            ->schema(TaskPicker::fields($this->actor(...)))
+            ->modalSubmitActionLabel((string) __('timesheet::ui.start_timer'))
+            ->schema([Grid::make(['md' => 3])->schema(TaskPicker::fields($this->actor(...)))])
             ->visible(fn (): bool => config('timesheet.features.timer') === true
                 && app(TimerService::class)->restore($this->actor()) === null)
             ->action(function (array $data, Action $action): void {
@@ -48,12 +51,23 @@ trait ManagesTimer
     public function finalizeTimerAction(): Action
     {
         return Action::make('finalizeTimer')->label(__('timesheet::ui.save_timer'))
-            ->schema([Textarea::make('activity_note')->label(__('timesheet::ui.activity'))->required()->maxLength(4000)])
+            ->modalWidth('lg')
+            ->modalSubmitActionLabel((string) __('timesheet::ui.save_timer'))
+            ->successNotificationTitle(__('timesheet::ui.entry_saved'))
+            ->schema([Textarea::make('activity_note')->label(__('timesheet::ui.activity'))->rows(4)
+                ->placeholder(__('timesheet::ui.activity_prompt'))->required()->maxLength(4000)])
             ->action(function (array $data, array $arguments, Action $action): void {
                 try {
-                    $this->validateAction(fn () => app(TimerService::class)->finalize(
+                    app(TimerService::class)->finalize(
                         $this->actor(), (string) $data['activity_note'], (string) ($arguments['operation'] ?? ''),
-                    ));
+                    );
+                } catch (ValidationException $exception) {
+                    if (isset($exception->errors()['activity_note'])) {
+                        $this->validateAction(fn () => throw $exception);
+                    }
+
+                    Notification::make()->danger()->title($exception->getMessage())->send();
+                    $action->halt();
                 } catch (DomainException $exception) {
                     $this->timerError($action, $exception);
                 }
@@ -63,7 +77,11 @@ trait ManagesTimer
     public function discardTimerAction(): Action
     {
         return Action::make('discardTimer')->label(__('timesheet::ui.discard_timer'))->color('danger')
-            ->schema([Textarea::make('reason')->label(__('timesheet::ui.reason'))->required()->maxLength(1000)])
+            ->modalWidth('lg')
+            ->modalDescription(__('timesheet::ui.discard_timer_help'))
+            ->modalSubmitActionLabel((string) __('timesheet::ui.discard_timer'))
+            ->successNotificationTitle(__('timesheet::ui.timer_discarded'))
+            ->schema([Textarea::make('reason')->label(__('timesheet::ui.reason'))->rows(3)->required()->maxLength(1000)])
             ->requiresConfirmation()
             ->action(function (array $data, array $arguments, Action $action): void {
                 try {

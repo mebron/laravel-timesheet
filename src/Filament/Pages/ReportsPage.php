@@ -8,6 +8,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
@@ -65,28 +66,39 @@ final class ReportsPage extends AuthorizedPage
 
     public function mount(): void
     {
+        $this->resetReportFilters();
+    }
+
+    public function resetReportFilters(): void
+    {
         $this->actor();
+        $this->resetValidation();
         $today = app(WorkCalendar::class)->today();
         $days = min(29, (int) config('timesheet.export_limits.max_days') - 1);
         $this->applied = ['from' => $today->subDays($days)->toDateString(), 'to' => $today->toDateString()];
+        $this->groupPage = 1;
         $this->getSchema('form')?->fill($this->applied);
     }
 
     public function form(Schema $schema): Schema
     {
-        return $schema->statePath('filters')->columns(3)->components([
-            DatePicker::make('from')->label(__('timesheet::ui.from'))->required(),
-            DatePicker::make('to')->label(__('timesheet::ui.to'))->required(),
-            Select::make('status')->label(__('timesheet::ui.status'))->options([
-                EntryStatus::Draft->value => __('timesheet::ui.status_draft'),
-                EntryStatus::Submitted->value => __('timesheet::ui.status_submitted'),
-                EntryStatus::Approved->value => __('timesheet::ui.status_approved'),
-                EntryStatus::Returned->value => __('timesheet::ui.status_returned'),
+        return $schema->statePath('filters')->components([
+            Grid::make(['sm' => 2, 'lg' => 3])->schema([
+                DatePicker::make('from')->label(__('timesheet::ui.from'))->required(),
+                DatePicker::make('to')->label(__('timesheet::ui.to'))->required()->afterOrEqual('from'),
+                Select::make('status')->label(__('timesheet::ui.status'))->placeholder(__('timesheet::ui.all_statuses'))->options([
+                    EntryStatus::Draft->value => __('timesheet::ui.status_draft'),
+                    EntryStatus::Submitted->value => __('timesheet::ui.status_submitted'),
+                    EntryStatus::Approved->value => __('timesheet::ui.status_approved'),
+                    EntryStatus::Returned->value => __('timesheet::ui.status_returned'),
+                ]),
             ]),
-            $this->dimension('client'),
-            $this->dimension('employee'),
-            $this->dimension('project'),
-            $this->dimension('task'),
+            Grid::make(['sm' => 2, 'xl' => 4])->schema([
+                $this->dimension('client'),
+                $this->dimension('employee'),
+                $this->dimension('project'),
+                $this->dimension('task'),
+            ]),
         ]);
     }
 
@@ -206,7 +218,10 @@ final class ReportsPage extends AuthorizedPage
 
     private function dimension(string $dimension): Select
     {
-        return Select::make($dimension.'_id')->label(__('timesheet::ui.'.$dimension))->searchable()
+        return Select::make($dimension.'_id')->label(__('timesheet::ui.'.$dimension))->searchable()->preload()
+            ->placeholder(__('timesheet::ui.all_'.$dimension))
+            ->noSearchResultsMessage(__('timesheet::ui.no_filter_matches'))
+            ->options(fn (): array => app(ReportService::class)->filterOptions($this->actor(), $dimension))
             ->getSearchResultsUsing(fn (string $search): array => app(ReportService::class)->filterOptions($this->actor(), $dimension, $search))
             ->getOptionLabelUsing(fn (mixed $value): ?string => app(ReportService::class)
                 ->filterOptions($this->actor(), $dimension, selected: (int) $value)[(int) $value] ?? null);

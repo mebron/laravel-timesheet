@@ -31,14 +31,21 @@ final class TaskResource extends MasterResource
 
     protected static function fields(): array
     {
-        return [
-            Select::make('project_id')->label(__('timesheet::ui.project'))->required()->searchable()
-                ->getSearchResultsUsing(function (string $search): array {
-                    self::actor();
+        $projects = function (string $search = ''): array {
+            self::actor();
 
-                    return Project::query()->whereNull('archived_at')->whereLike('name', '%'.$search.'%')
-                        ->orderBy('name')->limit(30)->pluck('name', 'id')->all();
-                })
+            return Project::query()->whereNull('archived_at')
+                ->whereHas('client', fn ($client) => $client->whereNull('archived_at'))
+                ->whereLike('name', '%'.mb_substr(trim($search), 0, 128).'%')
+                ->orderBy('name')->orderBy('id')->limit(30)->pluck('name', 'id')->all();
+        };
+
+        return [
+            Select::make('project_id')->label(__('timesheet::ui.project'))->required()->searchable()->preload()
+                ->placeholder(__('timesheet::ui.choose_project'))
+                ->noSearchResultsMessage(__('timesheet::ui.no_active_projects'))
+                ->options($projects)
+                ->getSearchResultsUsing($projects)
                 ->getOptionLabelUsing(function (mixed $value): ?string {
                     self::actor();
                     $name = Project::query()->whereKey($value)->value('name');

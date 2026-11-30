@@ -31,14 +31,19 @@ final class ProjectResource extends MasterResource
 
     protected static function fields(): array
     {
-        return [
-            Select::make('client_id')->label(__('timesheet::ui.client'))->required()->searchable()
-                ->getSearchResultsUsing(function (string $search): array {
-                    self::actor();
+        $clients = function (string $search = ''): array {
+            self::actor();
 
-                    return Client::query()->whereNull('archived_at')->whereLike('name', '%'.$search.'%')
-                        ->orderBy('name')->limit(30)->pluck('name', 'id')->all();
-                })
+            return Client::query()->whereNull('archived_at')->whereLike('name', '%'.mb_substr(trim($search), 0, 128).'%')
+                ->orderBy('name')->orderBy('id')->limit(30)->pluck('name', 'id')->all();
+        };
+
+        return [
+            Select::make('client_id')->label(__('timesheet::ui.client'))->required()->searchable()->preload()
+                ->placeholder(__('timesheet::ui.choose_client'))
+                ->noSearchResultsMessage(__('timesheet::ui.no_active_clients'))
+                ->options($clients)
+                ->getSearchResultsUsing($clients)
                 ->getOptionLabelUsing(function (mixed $value): ?string {
                     self::actor();
                     $name = Client::query()->whereKey($value)->value('name');

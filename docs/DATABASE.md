@@ -11,6 +11,8 @@ MySQL/MariaDB production; SQLite useful for unit tests but concurrency constrain
 | timesheet_entries | user_id, task_id, work_date, started_at nullable, stopped_at nullable, duration_seconds, activity_note, entry_type, status, operation_id nullable, segment_no nullable, submitted_at, approved_by nullable, approved_at nullable, returned_reason nullable | FK restrict; unique(operation_id,segment_no); indexes (user_id,work_date), (task_id,work_date), (status,work_date), work_date |
 | timesheet_timer_sessions | user_id, task_id, started_at, stopped_at nullable, state running/pending_note, operation_id | unique user_id and operation_id; FK restrict |
 | timesheet_audit_events | actor_id nullable, subject_type, subject_id, event, reason nullable, metadata JSON, created_at | indexes subject_type/subject_id, actor_id/created_at; append only |
+| timesheet_role_settings | singleton id, staff_role nullable, client_role nullable | role names interpreted in the Timesheet guard |
+| timesheet_client_contacts | client_id, user_id | one optional contact per external client; restrictive foreign keys and user index |
 
 ## Invariants
 - Task determines project and client; no redundant foreign keys on entry. Prevent reparenting any task/project once historical entries exist; also protect active sessions. Archive instead of delete. Historical labels may change when names edited; snapshots not in v1.

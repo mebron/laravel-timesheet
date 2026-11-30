@@ -8,6 +8,7 @@ use Filament\Actions\BulkAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Grid;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -81,10 +82,10 @@ final class ReviewPage extends AuthorizedPage implements HasTable
                     EntryStatus::Submitted->value => __('timesheet::ui.status_submitted'),
                     EntryStatus::Approved->value => __('timesheet::ui.status_approved'),
                 ]),
-                Filter::make('work_dates')->label(__('timesheet::ui.work_date'))->schema([
+                Filter::make('work_dates')->label(__('timesheet::ui.work_date'))->schema([Grid::make(['sm' => 2])->schema([
                     DatePicker::make('from')->label(__('timesheet::ui.from')),
                     DatePicker::make('to')->label(__('timesheet::ui.to')),
-                ])->query(function (Builder $query, array $data): Builder {
+                ])])->query(function (Builder $query, array $data): Builder {
                     $dates = Validator::make($data, ['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d']])->validate();
 
                     return $query->when($dates['from'] ?? null, fn (Builder $query, string $date) => $query->where('work_date', '>=', $date))
@@ -101,6 +102,8 @@ final class ReviewPage extends AuthorizedPage implements HasTable
     private function reviewAction(ApprovalTransition $transition, string $name): BulkAction
     {
         $action = BulkAction::make($name)->label(__('timesheet::ui.'.$name))->requiresConfirmation()
+            ->modalSubmitActionLabel((string) __('timesheet::ui.'.$name))
+            ->modalDescription(__('timesheet::ui.review_help_'.$name))
             ->fetchSelectedRecords(false)
             ->visible(fn (): bool => app(TimesheetAccess::class)->allows($this->actor(), $transition->capability()))
             ->deselectRecordsAfterCompletion()
@@ -113,17 +116,15 @@ final class ReviewPage extends AuthorizedPage implements HasTable
                 $service = app(ApprovalService::class);
 
                 try {
-                    $this->validateAction(function () use ($transition, $actor, $ids, $data, $service): void {
-                        match ($transition) {
-                            ApprovalTransition::Approve => $service->approve($actor, $ids),
-                            ApprovalTransition::Return => $service->return($actor, $ids, (string) ($data['reason'] ?? '')),
-                            ApprovalTransition::Reopen => $service->reopen($actor, $ids, (string) ($data['reason'] ?? '')),
-                            ApprovalTransition::Submit => abort(403),
-                        };
-                    });
+                    match ($transition) {
+                        ApprovalTransition::Approve => $service->approve($actor, $ids),
+                        ApprovalTransition::Return => $service->return($actor, $ids, (string) ($data['reason'] ?? '')),
+                        ApprovalTransition::Reopen => $service->reopen($actor, $ids, (string) ($data['reason'] ?? '')),
+                        ApprovalTransition::Submit => abort(403),
+                    };
                 } catch (ValidationException $exception) {
-                    if ($transition !== ApprovalTransition::Approve && ! isset($exception->errors()['entries'])) {
-                        throw $exception;
+                    if (isset($exception->errors()['reason'])) {
+                        $this->validateAction(fn () => throw $exception);
                     }
                     Notification::make()->danger()->title($exception->getMessage())->send();
                     $action->halt();
@@ -131,7 +132,8 @@ final class ReviewPage extends AuthorizedPage implements HasTable
             });
 
         return $transition === ApprovalTransition::Approve ? $action : $action->schema([
-            Textarea::make('reason')->label(__('timesheet::ui.reason'))->required()->maxLength(1000),
+            Textarea::make('reason')->label(__('timesheet::ui.reason'))->rows(3)
+                ->placeholder(__('timesheet::ui.review_reason_prompt'))->required()->maxLength(1000),
         ]);
     }
 }

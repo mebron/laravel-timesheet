@@ -17,6 +17,8 @@ trait SubmitsEntries
     public function submitEntryAction(): Action
     {
         return Action::make('submitEntry')->label(__('timesheet::ui.submit'))->requiresConfirmation()
+            ->modalSubmitActionLabel((string) __('timesheet::ui.submit'))
+            ->modalDescription(__('timesheet::ui.submit_entry_help'))
             ->visible(fn (): bool => config('timesheet.features.approval') === true)
             ->action(fn (array $arguments, Action $action) => $this->submitIds([(int) ($arguments['entry'] ?? 0)], $action));
     }
@@ -24,6 +26,8 @@ trait SubmitsEntries
     public function submitWeekAction(): Action
     {
         return Action::make('submitWeek')->label(__('timesheet::ui.submit_week'))->requiresConfirmation()
+            ->modalSubmitActionLabel((string) __('timesheet::ui.submit_week'))
+            ->modalDescription(__('timesheet::ui.submit_week_help'))
             ->visible(fn (): bool => config('timesheet.features.approval') === true)
             ->action(function (Action $action): void {
                 $actor = $this->actor();

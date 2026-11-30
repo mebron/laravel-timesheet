@@ -27,8 +27,10 @@ final class TaskPicker
                 $set('task_id', null);
             }),
             self::select('project', $actor)->live()->disabled(fn (Get $get): bool => ! $get('client_id'))
+                ->placeholder(fn (Get $get) => __('timesheet::ui.'.($get('client_id') ? 'choose_project' : 'choose_client_first')))
                 ->afterStateUpdated(fn (Set $set) => $set('task_id', null)),
-            self::select('task', $actor)->disabled(fn (Get $get): bool => ! $get('project_id')),
+            self::select('task', $actor)->disabled(fn (Get $get): bool => ! $get('project_id'))
+                ->placeholder(fn (Get $get) => __('timesheet::ui.'.($get('project_id') ? 'choose_task' : 'choose_project_first'))),
         ];
     }
 
@@ -55,7 +57,10 @@ final class TaskPicker
     /** @param Closure(): Authenticatable $actor */
     private static function select(string $name, Closure $actor): Select
     {
-        return Select::make($name.'_id')->label(__('timesheet::ui.'.$name))->required()->searchable()
+        return Select::make($name.'_id')->label(__('timesheet::ui.'.$name))->required()->searchable()->preload()
+            ->placeholder(__('timesheet::ui.choose_'.$name))
+            ->noSearchResultsMessage(__('timesheet::ui.no_assigned_work'))
+            ->options(fn (Get $get): array => self::options($actor(), $name, $get))
             ->getSearchResultsUsing(fn (string $search, Get $get): array => self::options($actor(), $name, $get, $search))
             ->getOptionLabelUsing(function (mixed $value, Get $get) use ($actor, $name): ?string {
                 return self::options($actor(), $name, $get, selected: (int) $value)[(int) $value] ?? null;

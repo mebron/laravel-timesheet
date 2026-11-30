@@ -1,3 +1,8 @@
+.timesheet-filter-form {
+    display: grid;
+    gap: 1rem;
+}
+
 .timesheet-toolbar,
 .timesheet-stats {
     display: flex;

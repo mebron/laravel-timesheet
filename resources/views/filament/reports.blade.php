@@ -4,9 +4,16 @@
 
 <x-filament-panels::page>
     <x-filament::section>
-        <form wire:submit="applyFilters">
+        <form wire:submit="applyFilters" class="timesheet-filter-form">
             {{ $this->form }}
-            <x-filament::button type="submit">{{ __('timesheet::reports.apply') }}</x-filament::button>
+            <div class="timesheet-toolbar">
+                <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="applyFilters">
+                    {{ __('timesheet::reports.apply') }}
+                </x-filament::button>
+                <x-filament::button type="button" color="gray" wire:click="resetReportFilters">
+                    {{ __('timesheet::ui.reset_filters') }}
+                </x-filament::button>
+            </div>
         </form>
     </x-filament::section>
 

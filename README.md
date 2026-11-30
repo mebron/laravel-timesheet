@@ -38,6 +38,10 @@ foreach (config('timesheet.permissions') as $ability) {
 
 Spatie mode checks the user's permission grants directly. A Shield super-admin override implemented through Laravel Gate alone does not grant Timesheet access in this mode. The default `gate` driver supports existing host Gate integrations. After changing the driver, rebuild the host's config cache if applicable.
 
+After running the package migrations, open **Time tracking → Timesheet settings** with the `timesheet.manage` capability to configure a **Staff role** and a **Client contact role**. The dropdowns use existing roles for the Timesheet guard. Leave a setting empty to allow any role. Existing assignments and contacts remain in place when a filter changes. New task assignments still require project membership.
+
+Use **Client contact** on an external client company to link or clear an existing host user. The contact is a reference on the company record. It grants no Timesheet permissions.
+
 Use a shared Laravel cache store with atomic increments when deploying multiple application processes. The `write_limits` settings control the package's per-user write rate limit.
 
 ### Filament panel
