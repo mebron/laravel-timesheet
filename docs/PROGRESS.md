@@ -110,3 +110,8 @@ T31 is cancelled. The package and its optional built-in Filament plugin are the 
 
 - Added opt-in `timesheet.permission_driver=spatie` using the host model's permission check. Existing installations default to the explicit Gate driver, including hosts with a pre-update config cache. The package retains the current capability names, scopes and Filament independence.
 - `composer test -- --filter=AuthorizationTest` passed (2 tests, 22 assertions). Full `composer test` passed (42 tests, 361 assertions; the MySQL-only concurrency test was deferred). Fixed the Filament review fixture clock so the weekly test remains deterministic across calendar weeks. `composer lint` and `php vendor/bin/phpstan analyse --no-progress --debug` passed. Used serial static analysis after a parallel Windows Testbench cache-file rename failed. Both isolated core smoke invocations passed without Filament or Livewire.
+
+### 2026-11-30 — Filament staff assignment picker
+
+- Replaced manual ID tags with a searchable multi-select that preloads up to 50 candidates. Projects list existing host users and tasks list members of their parent project. Existing selections resolve by ID, and assignment writes continue through the audited service.
+- `composer test -- --filter=MasterResourcesTest` passed (2 tests, 40 assertions). Full `composer test` passed (43 tests, 384 assertions; MySQL-only concurrency deferred). `composer lint` and `php vendor/bin/phpstan analyse --no-progress --debug` passed.

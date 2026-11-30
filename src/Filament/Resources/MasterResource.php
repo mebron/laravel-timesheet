@@ -7,7 +7,7 @@ namespace Mebron\Timesheet\Filament\Resources;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
-use Filament\Forms\Components\TagsInput;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -27,6 +27,7 @@ use Mebron\Timesheet\Models\Project;
 use Mebron\Timesheet\Models\Task;
 use Mebron\Timesheet\Services\MasterDataService;
 use Mebron\Timesheet\Services\TimesheetAccess;
+use Mebron\Timesheet\Support\HostUser;
 
 /**
  * @template TModel of Client|Project|Task
@@ -128,7 +129,12 @@ abstract class MasterResource extends Resource
 
         return [
             Action::make('members')->label(__('timesheet::ui.members'))
-                ->schema([TagsInput::make('ids')->label(__('timesheet::ui.user_ids'))])
+                ->schema(fn (Project|Task $record): array => [
+                    Select::make('ids')->label(__('timesheet::ui.staff'))->multiple()->searchable()->preload()
+                        ->options(fn (): array => self::staffOptions($record))
+                        ->getSearchResultsUsing(fn (string $search): array => self::staffOptions($record, $search))
+                        ->getOptionLabelsUsing(fn (array $values): array => self::staffOptions($record, selected: $values)),
+                ])
                 ->fillForm(function (Project|Task $record): array {
                     static::actor();
 
@@ -153,6 +159,62 @@ abstract class MasterResource extends Resource
                     }
                 }),
         ];
+    }
+
+    /**
+     * @param  array<array-key, mixed>|null  $selected
+     * @return array<int, string>
+     */
+    private static function staffOptions(Project|Task $record, string $search = '', ?array $selected = null): array
+    {
+        static::actor();
+        $user = app(HostUser::class)->model();
+        $key = $user->getQualifiedKeyName();
+        $query = $user->newQuery();
+        $columns = $user->getConnection()->getSchemaBuilder()->getColumnListing($user->getTable());
+        $searchable = array_intersect(['name', 'email'], $columns);
+
+        if ($record instanceof Task) {
+            $query->whereIn($key, $user->getConnection()->table('timesheet_project_user')
+                ->select('user_id')->where('project_id', $record->getAttribute('project_id')));
+        }
+
+        if ($selected !== null) {
+            $ids = Validator::make(['ids' => $selected], ['ids' => ['array', 'max:500'], 'ids.*' => ['integer']])->validate();
+            $query->whereKey($ids['ids']);
+        } else {
+            $search = mb_substr(trim($search), 0, 128);
+            if ($search !== '') {
+                $query->where(function (Builder $matches) use ($key, $search, $searchable, $user): void {
+                    $matches->whereRaw('1 = 0');
+                    if (preg_match('/\A-?[0-9]+\z/', $search) === 1) {
+                        $matches->orWhere($key, (int) $search);
+                    }
+                    foreach ($searchable as $column) {
+                        $matches->orWhereLike($user->qualifyColumn($column), '%'.$search.'%');
+                    }
+                });
+            }
+
+            if (in_array('name', $searchable, true)) {
+                $query->orderBy($user->qualifyColumn('name'));
+            }
+            $query->limit(50);
+        }
+
+        $options = [];
+        $fields = [$key, ...array_map($user->qualifyColumn(...), array_values($searchable))];
+        foreach ($query->orderBy($key)->get($fields) as $member) {
+            $attributes = $member->getAttributes();
+            $label = $attributes['name'] ?? null;
+            if (! is_string($label) || trim($label) === '') {
+                $label = $attributes['email'] ?? null;
+            }
+            $id = (int) $member->getKey();
+            $options[$id] = is_string($label) && trim($label) !== '' ? "{$label} (#{$id})" : "#{$id}";
+        }
+
+        return $options;
     }
 
     protected static function actor(): Authenticatable

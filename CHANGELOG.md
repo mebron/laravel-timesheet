@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.0
+
+- Added searchable staff selection with preloaded options for project and task assignments.
+
 ## v1.1.0
 
 - Added opt-in Spatie permission checks for hosts using Laravel Permission or Filament Shield.
