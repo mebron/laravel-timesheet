@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## v1.1.0
+
+- Added opt-in Spatie permission checks for hosts using Laravel Permission or Filament Shield.
+- Made the Filament weekly review test independent of the current date.
+
+## v1.0.0
 
 - Added the discoverable Laravel core, configuration installer, integer host identity and restrictive schema with an internal client.
 - Added manual time, persistent timers with DST-aware daily segmentation, audited approvals, and project-scoped reporting.

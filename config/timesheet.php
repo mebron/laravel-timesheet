@@ -7,6 +7,7 @@ return [
     'user_key_type' => 'integer',
     'guard' => null,
     'panel_id' => null,
+    'permission_driver' => 'gate',
     'timezone' => 'UTC',
     'week_starts_on' => 1,
     'features' => [

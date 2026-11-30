@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Gate;
 use Mebron\Timesheet\Enums\Capability;
 use Mebron\Timesheet\Enums\EntryStatus;
@@ -57,6 +58,44 @@ it('requires explicit capabilities and scopes recording and review to the actor'
 
         $task->users()->detach($owner);
         expect($policy->create($owner, $task))->toBeFalse();
+    } finally {
+        $fixture->down();
+    }
+});
+
+it('uses explicit Spatie grants only when the host opts in', function (): void {
+    $fixture = new RecordsFixture;
+    $fixture->up();
+
+    try {
+        $ordinary = $fixture->employee();
+        $access = app(TimesheetAccess::class);
+        config()->set('timesheet.permission_driver', 'spatie');
+        Gate::define('timesheet.manage', fn () => true);
+        expect($access->allows($ordinary, Capability::Manage))->toBeFalse();
+
+        $actor = new class extends User
+        {
+            protected $table = 'fixture_employees';
+
+            protected $primaryKey = 'employee_number';
+
+            public function checkPermissionTo(string $permission): bool
+            {
+                return $permission === 'staff.timesheet.manage';
+            }
+        };
+
+        config()->set('timesheet.user_model', $actor::class);
+        config()->set('timesheet.permissions.manage', 'staff.timesheet.manage');
+        expect($access->allows($actor, Capability::Manage))->toBeFalse();
+
+        $actor->save();
+        expect($access->allows($actor, Capability::Manage))->toBeTrue()
+            ->and($access->allows($actor, Capability::Record))->toBeFalse();
+
+        config()->set('timesheet.permission_driver', 'gate');
+        expect($access->allows($actor, Capability::Manage))->toBeFalse();
     } finally {
         $fixture->down();
     }

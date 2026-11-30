@@ -2,14 +2,14 @@
 
 Laravel package for consulting timesheets, with an optional Filament panel integration. Consuming applications own authentication, user management, branding and deployment. The workbench and isolated Laravel fixtures support package development and verification. A package installation serves one organization.
 
-The development target is PHP 8.4 and Laravel 13. The optional panel uses Filament 5 and Livewire 4. See the [product requirements](docs/PRD.md) and [progress ledger](docs/PROGRESS.md) for scope and verification. The repository and distribution are private. The target is v1.0.0. Copyright © 2026 Mebron Technologies Pvt Ltd. The intended license is Proprietary — All Rights Reserved. Release and contractual reuse rights require owner approval before publication.
+The development target is PHP 8.4 and Laravel 13. The optional panel uses Filament 5 and Livewire 4. See the [product requirements](docs/PRD.md) and [progress ledger](docs/PROGRESS.md) for scope and verification. The repository and distribution are private. Copyright © 2026 Mebron Technologies Pvt Ltd. Proprietary — All Rights Reserved.
 
 ## Install in a Laravel host
 
 1. Configure the host's private Composer repository or a local path repository for development, then require `mebron/laravel-timesheet`. Composer discovery registers the core provider.
 2. Run `php artisan timesheet:install`. It publishes `config/timesheet.php` and preserves existing configuration on subsequent runs.
 3. Review the organization time zone and week start before recording time. Set `user_model` explicitly or configure the selected Laravel guard with an Eloquent user provider. The user model must use a single integer primary key on the same database connection as the package. Create the host user table before running the Timesheet migrations.
-4. Configure the host Gate abilities below, then run `php artisan migrate` in the host environment. If application configuration was cached, clear and rebuild it as part of the host's normal configuration deployment.
+4. Configure authorization using the capabilities below, then run `php artisan migrate` in the host environment. If application configuration was cached, clear and rebuild it as part of the host's normal configuration deployment.
 
 | Default ability | Grants |
 |---|---|
@@ -21,6 +21,22 @@ The development target is PHP 8.4 and Laravel 13. The optional panel uses Filame
 | `timesheet.export` | Download reports when the actor also has report access. |
 
 Register each granted ability with Laravel's `Gate::define` and connect it to the host's role or permission checks. Undefined abilities deny access. A manager's scope comes from project assignments. Reports count all finalized statuses by default and include a status filter. Running and pending-note timers are excluded.
+
+### Spatie Laravel Permission and Filament Shield
+
+Set `'permission_driver' => 'spatie'` in the host's `config/timesheet.php` when its user model uses Spatie's `HasRoles` trait. Create the exact Timesheet permission names in the table for the user's Spatie permission guard. Assign the appropriate permissions to the user's role. Shield's generated Client, Project and Task permissions are separate from these capabilities. Grant `timesheet.manage` to administrators who should see and manage the master data, and `timesheet.record` to users who should see the employee Timesheet page.
+
+To register the permission names from a host seeder, use the host's configured Spatie permission model. Replace `web` with the guard used for that role if it differs.
+
+```php
+$permission = config('permission.models.permission');
+
+foreach (config('timesheet.permissions') as $ability) {
+    $permission::findOrCreate($ability, 'web');
+}
+```
+
+Spatie mode checks the user's permission grants directly. A Shield super-admin override implemented through Laravel Gate alone does not grant Timesheet access in this mode. The default `gate` driver supports existing host Gate integrations. After changing the driver, rebuild the host's config cache if applicable.
 
 Use a shared Laravel cache store with atomic increments when deploying multiple application processes. The `write_limits` settings control the package's per-user write rate limit.
 

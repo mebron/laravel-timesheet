@@ -29,6 +29,7 @@ it('rejects invalid configuration without echoing the supplied value', function 
     'unsupported key type' => ['user_key_type', 'uuid'],
     'invalid week start' => ['week_starts_on', 0],
     'blank guard' => ['guard', ' '],
+    'unknown permission driver' => ['permission_driver', 'unknown'],
     'string toggle' => ['features.timer', 'false'],
     'unknown feature' => ['features.typo', true],
     'empty permission' => ['permissions.manage', ''],

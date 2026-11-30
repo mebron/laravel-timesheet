@@ -2,15 +2,18 @@
 
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
+use Mebron\Timesheet\Contracts\Clock;
 use Mebron\Timesheet\Enums\EntryStatus;
 use Mebron\Timesheet\Enums\EntryType;
 use Mebron\Timesheet\Filament\Pages\ReviewPage;
 use Mebron\Timesheet\Filament\Pages\TimesheetPage;
 use Mebron\Timesheet\Models\TimeEntry;
+use Mebron\Timesheet\Tests\Fixtures\TestClock;
 use Mebron\Timesheet\Tests\RecordsFixture;
 
 it('submits an employee week and reviews only rows within the manager project scope', function (): void {
@@ -38,6 +41,7 @@ it('submits an employee week and reviews only rows within the manager project sc
         $foreign = $make($outside, EntryStatus::Submitted, 'Private outside activity');
         Gate::define('timesheet.record', fn ($actor) => $actor->is($owner));
         Gate::define('timesheet.approve', fn ($actor) => $actor->is($manager));
+        app()->instance(Clock::class, new TestClock(CarbonImmutable::parse('2026-11-29 12:00:00', 'UTC')));
         Filament::setCurrentPanel('staff');
         Filament::bootCurrentPanel();
         $this->actingAs($owner);

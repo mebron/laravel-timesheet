@@ -46,11 +46,12 @@ final class TimesheetServiceProvider extends ServiceProvider
         $defaults = require __DIR__.'/../config/timesheet.php';
 
         foreach ($defaults as $key => $default) {
-            $value = $config->get('timesheet.'.$key);
+            $value = $config->get('timesheet.'.$key, $key === 'permission_driver' ? $default : null);
 
             $valid = match ($key) {
                 'user_model', 'guard', 'panel_id' => $value === null || $this->isIdentifier($value),
                 'user_key_type' => $value === 'integer',
+                'permission_driver' => in_array($value, ['gate', 'spatie'], true),
                 'timezone' => is_string($value) && in_array($value, DateTimeZone::listIdentifiers(), true),
                 'week_starts_on' => is_int($value) && $value >= 1 && $value <= 7,
                 default => is_array($default) && $this->validGroup($key, $default, $value),

@@ -40,9 +40,15 @@ final readonly class TimesheetAccess
 
         $ability = $this->config->get('timesheet.permissions.'.$capability->value);
 
-        return is_string($ability) && $ability !== ''
-            && $this->gate->has($ability)
-            && $this->gate->forUser($actor)->allows($ability);
+        if (! is_string($ability) || $ability === '') {
+            return false;
+        }
+
+        return match ($this->config->get('timesheet.permission_driver', 'gate')) {
+            'gate' => $this->gate->has($ability) && $this->gate->forUser($actor)->allows($ability),
+            'spatie' => method_exists($actor, 'checkPermissionTo') && $actor->checkPermissionTo($ability) === true,
+            default => false,
+        };
     }
 
     public function mayRecord(Authenticatable $actor, Task $task): bool

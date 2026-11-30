@@ -105,3 +105,8 @@ T31 is cancelled. The package and its optional built-in Filament plugin are the 
 - [ ] Owner approves the copyright notice and proprietary terms, and confirms contractual rights to reuse and distribute the package privately.
 - [ ] Owner confirms any first-consumer deployment settings, including identity and guard, time zone and week start, approval rules, and report status defaults. The package uses configurable defaults.
 - [ ] Owner approves tagging and publishing v1.0.0 through the authorized private distribution channel.
+
+### 2026-11-30 — Spatie and Shield authorization
+
+- Added opt-in `timesheet.permission_driver=spatie` using the host model's permission check. Existing installations default to the explicit Gate driver, including hosts with a pre-update config cache. The package retains the current capability names, scopes and Filament independence.
+- `composer test -- --filter=AuthorizationTest` passed (2 tests, 22 assertions). Full `composer test` passed (42 tests, 361 assertions; the MySQL-only concurrency test was deferred). Fixed the Filament review fixture clock so the weekly test remains deterministic across calendar weeks. `composer lint` and `php vendor/bin/phpstan analyse --no-progress --debug` passed. Used serial static analysis after a parallel Windows Testbench cache-file rename failed. Both isolated core smoke invocations passed without Filament or Livewire.
