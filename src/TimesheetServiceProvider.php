@@ -7,14 +7,22 @@ namespace Mebron\Timesheet;
 use DateTimeZone;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 use Mebron\Timesheet\Commands\InstallCommand;
 use Mebron\Timesheet\Commands\ServicesDailyCommand;
+use Mebron\Timesheet\Commands\ServicesRemindCommand;
 use Mebron\Timesheet\Contracts\Clock;
 use Mebron\Timesheet\Contracts\Services\ClientDirectory;
 use Mebron\Timesheet\Contracts\Services\DeliverablePublisher;
 use Mebron\Timesheet\Contracts\Services\DocumentStore;
+use Mebron\Timesheet\Events\Services\ClosureRequested;
+use Mebron\Timesheet\Events\Services\DeliverablePublished;
+use Mebron\Timesheet\Events\Services\DocumentsRequested;
+use Mebron\Timesheet\Events\Services\DraftPublished;
+use Mebron\Timesheet\Events\Services\ServiceAssigned;
+use Mebron\Timesheet\Listeners\Services\SendImmediateReminders;
 use Mebron\Timesheet\Models\TimeEntry;
 use Mebron\Timesheet\Policies\TimeEntryPolicy;
 use Mebron\Timesheet\Services\ClientServices\Defaults\LocalDeliverablePublisher;
@@ -52,12 +60,17 @@ final class TimesheetServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'timesheet');
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'timesheet');
 
+        Event::listen(
+            [ServiceAssigned::class, ClosureRequested::class, DocumentsRequested::class, DraftPublished::class, DeliverablePublished::class],
+            SendImmediateReminders::class,
+        );
+
         $this->publishes([
             __DIR__.'/../config/timesheet.php' => config_path('timesheet.php'),
         ], 'timesheet-config');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([InstallCommand::class, ServicesDailyCommand::class]);
+            $this->commands([InstallCommand::class, ServicesDailyCommand::class, ServicesRemindCommand::class]);
         }
     }
 
