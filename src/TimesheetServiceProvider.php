@@ -26,6 +26,10 @@ use Mebron\Timesheet\Events\Services\ServiceAssigned;
 use Mebron\Timesheet\Listeners\Services\SendImmediateReminders;
 use Mebron\Timesheet\Models\TimeEntry;
 use Mebron\Timesheet\Policies\TimeEntryPolicy;
+use Mebron\Timesheet\Portal\ActionNeeded;
+use Mebron\Timesheet\Portal\MyServices;
+use Mebron\Timesheet\Portal\NotificationsBell;
+use Mebron\Timesheet\Portal\NotificationsList;
 use Mebron\Timesheet\Services\ClientServices\Defaults\LocalDeliverablePublisher;
 use Mebron\Timesheet\Services\ClientServices\Defaults\LocalDocumentStore;
 use Mebron\Timesheet\Services\ClientServices\Defaults\NullClientDirectory;
@@ -34,6 +38,9 @@ use Mebron\Timesheet\Support\SystemClock;
 
 final class TimesheetServiceProvider extends ServiceProvider
 {
+    /** Test seam: null means detect Livewire with class_exists, a bool overrides the detection. */
+    public static ?bool $livewireAvailable = null;
+
     public function register(): void
     {
         $this->replaceConfigRecursivelyFrom(__DIR__.'/../config/timesheet.php', 'timesheet');
@@ -74,9 +81,38 @@ final class TimesheetServiceProvider extends ServiceProvider
             __DIR__.'/../config/timesheet.php' => config_path('timesheet.php'),
         ], 'timesheet-config');
 
+        $this->publishes([
+            __DIR__.'/../resources/views/portal' => resource_path('views/vendor/timesheet/portal'),
+        ], 'timesheet-portal-views');
+
+        $this->registerPortalComponents();
+
         if ($this->app->runningInConsole()) {
             $this->commands([InstallCommand::class, ServicesDailyCommand::class, ServicesRemindCommand::class]);
         }
+    }
+
+    /** Registers the optional Livewire client portal. Core never references Livewire classes directly. */
+    public function registerPortalComponents(): bool
+    {
+        $available = self::$livewireAvailable ?? class_exists('Livewire\\Livewire');
+
+        if (! $available || ! config('timesheet.features.client_portal') || ! $this->app->bound('livewire')) {
+            return false;
+        }
+
+        $livewire = $this->app->make('livewire');
+
+        foreach ([
+            'my-services' => MyServices::class,
+            'action-needed' => ActionNeeded::class,
+            'notifications-bell' => NotificationsBell::class,
+            'notifications-list' => NotificationsList::class,
+        ] as $name => $class) {
+            $livewire->component('timesheet-services.'.$name, $class);
+        }
+
+        return true;
     }
 
     private function validateConfiguration(Repository $config): void
