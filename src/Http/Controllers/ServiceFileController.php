@@ -7,17 +7,15 @@ namespace Mebron\Timesheet\Http\Controllers;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Mebron\Timesheet\Enums\Capability;
 use Mebron\Timesheet\Models\Client;
 use Mebron\Timesheet\Models\Services\ClientDocument;
-use Mebron\Timesheet\Models\Services\ClientService;
 use Mebron\Timesheet\Models\Services\PublishedFile;
-use Mebron\Timesheet\Services\TimesheetAccess;
+use Mebron\Timesheet\Services\ClientServices\ServiceAccess;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class ServiceFileController
 {
-    public function __construct(private TimesheetAccess $access) {}
+    public function __construct(private ServiceAccess $access) {}
 
     public function __invoke(Request $request, string $kind, string $id): Response
     {
@@ -43,20 +41,12 @@ final readonly class ServiceFileController
 
     private function mayOpen(Authenticatable $actor, int $clientId, bool $clientVisible): bool
     {
-        if ($this->access->allows($actor, Capability::ServicesManage)) {
-            return true;
-        }
+        $client = Client::query()->find($clientId);
 
-        $key = $actor->getAuthIdentifier();
-
-        if (ClientService::query()->where('client_id', $clientId)
-            ->where(fn ($query) => $query->where('assigned_user_id', $key)->orWhere('reviewer_user_id', $key))
-            ->exists()) {
-            return true;
-        }
-
-        return $clientVisible
-            && Client::query()->find($clientId)?->contact()?->getAuthIdentifier() === $key;
+        return $client !== null && (
+            $this->access->worksOnClient($actor, $client)
+            || ($clientVisible && $this->access->isContactOf($actor, $client))
+        );
     }
 
     private function file(string $disk, string $path): Response
