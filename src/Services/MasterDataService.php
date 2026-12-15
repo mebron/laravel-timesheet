@@ -132,6 +132,39 @@ final readonly class MasterDataService
         }, 3);
     }
 
+    /**
+     * Creates a client service's project with its single "Service work" task and members.
+     * Internal: the caller authorizes (services_manage) and owns the surrounding transaction.
+     *
+     * @param  list<int|string>  $memberIds
+     */
+    public function createServiceProject(Authenticatable $actor, Client $client, string $name, string $code, array $memberIds): Project
+    {
+        $data = $this->labels($name, $code);
+        $memberIds = array_values(array_unique($memberIds));
+
+        return DB::transaction(function () use ($actor, $client, $data, $memberIds): Project {
+            $client = Client::query()->whereKey($client->getKey())->lockForUpdate()->firstOrFail();
+            $this->requireActive($client);
+            $this->validateNewStaff($memberIds, []);
+
+            $project = new Project;
+            $project->forceFill($data + ['client_id' => $client->getKey()])->save();
+            $this->audit->record($actor, $project, 'created');
+
+            $task = new Task;
+            $task->forceFill(['name' => 'Service work', 'code' => 'WORK', 'project_id' => $project->getKey()])->save();
+            $this->audit->record($actor, $task, 'created');
+
+            $project->users()->sync($memberIds);
+            $task->users()->sync($memberIds);
+            $this->audit->record($actor, $project, 'members_updated', metadata: ['member_count' => count($memberIds)]);
+            $this->audit->record($actor, $task, 'members_updated', metadata: ['member_count' => count($memberIds)]);
+
+            return $project;
+        }, 3);
+    }
+
     public function archive(Authenticatable $actor, Client|Project|Task $record): void
     {
         $this->authorize($actor);
@@ -189,7 +222,7 @@ final readonly class MasterDataService
         }, 3);
     }
 
-    /** @param list<int> $ids
+    /** @param list<int|string> $ids
      * @param  array<array-key, mixed>  $currentIds
      */
     private function validateNewStaff(array $ids, array $currentIds): void
