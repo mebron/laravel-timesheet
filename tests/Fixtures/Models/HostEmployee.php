@@ -6,9 +6,12 @@ namespace Mebron\Timesheet\Tests\Fixtures\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Notifications\Notifiable;
 
 final class HostEmployee extends User
 {
+    use Notifiable;
+
     protected $table = 'fixture_employees';
 
     protected $primaryKey = 'employee_number';

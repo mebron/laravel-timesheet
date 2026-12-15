@@ -16,7 +16,7 @@ One place for consulting staff to track time across client companies, projects a
 | R09 | Proposed manager review and locking of approved time | 4 |
 
 ## Actors
-Employee records and views own time for assigned work. Manager reviews scoped entries and reports. Admin manages master data and permissions. Authentication and user lifecycle belong to host. No client login.
+Employee records and views own time for assigned work. Manager reviews scoped entries and reports. Admin manages master data and permissions. Authentication and user lifecycle belong to host. Client contacts get a read-only portal limited to services of clients where they are the contact (D16).
 
 ## Experiences
 Employee landing page: current timer, today/week totals, start/stop, manual entry modal, day/week navigation, grid rows per task with client/project labels, cell drill-down and entry edit when permitted. Multiple notes per cell remain distinct. Mobile fallback is a list. Stop opens note finalization; unfinished entries can be resumed for finalization but never counted as completed. No simulated timer state after refresh.
@@ -24,7 +24,7 @@ Management: summary widgets; one report page with grouping tabs Client / Employe
 Approvals (proposed in brief, adopted for v1): submit individual or bulk weekly entries, manager approves/returns, authorized reopen with reason, immutable approved records. Reports default to all finalized entries with explicit approval filter. No silent inclusion of running or unfinished entries.
 
 ## Non-goals
-Standalone application development, a separate host repository, payroll, attendance, billing, GPS, screenshots, customer portal, mobile app, external CRM adapters, SaaS tenancy, exact Odoo pivot replication. No WebSockets required.
+Standalone application development, a separate host repository, payroll, attendance, billing, GPS, screenshots, mobile app, external CRM adapters, SaaS tenancy, exact Odoo pivot replication. No WebSockets required.
 
 ## Success criteria
 All R01–R09 delivered; browser reload preserves timer; parallel starts cannot both succeed; unauthorized direct requests fail; same scoped filters yield same seconds in all reports and exports; approved entries cannot be altered without audited reopen; fresh host can install via documented steps.

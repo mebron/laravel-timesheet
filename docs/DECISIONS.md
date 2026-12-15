@@ -16,5 +16,6 @@
 | D13 | Overlap checks for timer intervals; manual entries have duration only | Cannot infer manual overlap; reject daily aggregate above actual local day length, flag long running timers |
 | D14 | Single running or pending-finalization session per user | Simplifies concurrency; discard audited; no new timer until resolve |
 | D15 | Package-only scope with an optional built-in Filament plugin | Consuming applications own authentication, user management, branding and deployment. T31 is cancelled. Laravel fixtures are for package verification. |
+| D16 | Client services module and read-only client portal components (reverses PRD exclusion of customer portal/client login) | Clients see only services of clients where they are the contact. |
 
 Confirm the organization-specific defaults before production. If host constraints differ, record an ADR and adjust tests before migration. No credentials or production records in package.

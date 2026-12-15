@@ -21,6 +21,17 @@ final class RecordsFixture
 
         Schema::create('fixture_employees', function (Blueprint $table): void {
             $table->bigIncrements('employee_number');
+            $table->string('name')->nullable();
+            $table->string('email')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('notifications', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
             $table->timestamps();
         });
 
@@ -35,6 +46,7 @@ final class RecordsFixture
             throw new RuntimeException(Artisan::output());
         }
 
+        Schema::drop('notifications');
         Schema::drop('fixture_employees');
     }
 

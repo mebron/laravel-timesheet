@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.4.0 - 2026-12-15
+
+- Added the Client Services module: recurring client services with cycles, stages, templates, reminders, documents and deliverables, behind the `services` and `client_portal` feature flags.
+- Added the `services_manage`, `services_work` and `services_reports` capabilities.
+- Added the `ClientDirectory`, `DocumentStore` and `DeliverablePublisher` contracts, bound through `timesheet.services.bindings`.
+- Added the optional Livewire client portal components and the `timesheet-portal-views` publish tag.
+- Added the `timesheet:services:daily`, `timesheet:services:remind` and `timesheet:services:import-clients` commands.
+- Upgrade: merge the new `services`, `features` and `permissions` config defaults, run `php artisan migrate`, make sure Laravel's `notifications` table exists, and schedule the daily commands.
+
 ## v1.3.0
 
 - Added role filters for staff assignments and optional links from client companies to existing host contacts.

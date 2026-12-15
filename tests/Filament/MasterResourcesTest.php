@@ -5,9 +5,7 @@ declare(strict_types=1);
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Mebron\Timesheet\Filament\Resources\Pages\ListClients;
 use Mebron\Timesheet\Filament\Resources\Pages\ListProjects;
@@ -54,10 +52,6 @@ it('preloads host users, searches by name and scopes task choices to project mem
     $fixture->up();
 
     try {
-        Schema::table('fixture_employees', function (Blueprint $table): void {
-            $table->string('name')->nullable();
-            $table->string('email')->nullable();
-        });
         $admin = $fixture->employee();
         $member = $fixture->employee();
         $member->forceFill(['name' => 'Morgan Example', 'email' => 'morgan@example.test'])->save();

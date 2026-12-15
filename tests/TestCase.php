@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mebron\Timesheet\Tests;
 
+use Livewire\LivewireServiceProvider;
 use Mebron\Timesheet\TimesheetServiceProvider;
 use Orchestra\Testbench\TestCase as OrchestraTestCase;
 use RuntimeException;
@@ -12,7 +13,7 @@ abstract class TestCase extends OrchestraTestCase
 {
     protected function getPackageProviders($app): array
     {
-        return [TimesheetServiceProvider::class];
+        return [LivewireServiceProvider::class, TimesheetServiceProvider::class];
     }
 
     protected function defineEnvironment($app): void
@@ -36,5 +37,6 @@ abstract class TestCase extends OrchestraTestCase
 
         $config->set('database.default', $driver);
         $config->set('cache.default', 'array');
+        $config->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
     }
 }
