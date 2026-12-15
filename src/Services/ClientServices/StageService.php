@@ -19,6 +19,7 @@ use Mebron\Timesheet\Models\Services\StageDateChange;
 use Mebron\Timesheet\Services\AuditLog;
 use Mebron\Timesheet\Services\WriteRateLimiter;
 use Mebron\Timesheet\Support\Services\DelayEvaluator;
+use Mebron\Timesheet\Support\Services\OrgToday;
 
 final readonly class StageService
 {
@@ -259,10 +260,7 @@ final readonly class StageService
 
     private function today(): CarbonImmutable
     {
-        // The organisation's calendar day as a plain date, so it compares with stored dates.
-        $local = $this->clock->now()->setTimezone((string) config('timesheet.timezone'));
-
-        return CarbonImmutable::parse($local->toDateString(), 'UTC')->startOfDay();
+        return OrgToday::from($this->clock);
     }
 
     private function recordChange(CycleStage $stage, string $field, ?string $old, ?string $new, ?string $reason, ?DelayReason $delay, Authenticatable $actor): void

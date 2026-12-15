@@ -10,6 +10,7 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 use Mebron\Timesheet\Commands\InstallCommand;
+use Mebron\Timesheet\Commands\ServicesDailyCommand;
 use Mebron\Timesheet\Contracts\Clock;
 use Mebron\Timesheet\Contracts\Services\ClientDirectory;
 use Mebron\Timesheet\Contracts\Services\DeliverablePublisher;
@@ -56,7 +57,7 @@ final class TimesheetServiceProvider extends ServiceProvider
         ], 'timesheet-config');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([InstallCommand::class]);
+            $this->commands([InstallCommand::class, ServicesDailyCommand::class]);
         }
     }
 
