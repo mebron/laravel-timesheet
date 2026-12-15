@@ -13,6 +13,7 @@ use Mebron\Timesheet\Contracts\Clock;
 use Mebron\Timesheet\Contracts\Services\ClientDirectory;
 use Mebron\Timesheet\Data\Services\TemplateData;
 use Mebron\Timesheet\Enums\Services\CycleStatus;
+use Mebron\Timesheet\Enums\Services\DeliverableKind;
 use Mebron\Timesheet\Enums\Services\ServiceStatus;
 use Mebron\Timesheet\Filament\Resources\Services\ClientServiceResource;
 use Mebron\Timesheet\Filament\Resources\Services\Pages\CreateClientService;
@@ -22,6 +23,7 @@ use Mebron\Timesheet\Filament\TimesheetPlugin;
 use Mebron\Timesheet\Models\Client;
 use Mebron\Timesheet\Models\Project;
 use Mebron\Timesheet\Models\Services\ClientService;
+use Mebron\Timesheet\Models\Services\CycleDeliverable;
 use Mebron\Timesheet\Models\Services\CycleStage;
 use Mebron\Timesheet\Models\Services\ServiceCycle;
 use Mebron\Timesheet\Models\Services\ServiceTemplate;
@@ -291,4 +293,57 @@ it('registers the client services resource only when the services feature is on'
     $off = Panel::make()->id('other')->authGuard($panel->getAuthGuard());
     (new TimesheetPlugin)->register($off);
     expect($off->getResources())->not->toContain(ClientServiceResource::class);
+});
+
+it('lets managers act on an older cycle awaiting closure while a newer cycle is open', function (): void {
+    withServicePanel(function ($manager, $staff): void {
+        $this->actingAs($manager);
+        $older = serviceWithCycle($staff, CycleStatus::ClosureRequested);
+        $older->forceFill(['period_start' => '2026-01-01', 'period_end' => '2026-03-31', 'period_label' => 'Q1 2026', 'due_date' => '2026-04-28', 'original_due_date' => '2026-04-28'])->save();
+        (new CycleDeliverable)->forceFill([
+            'cycle_id' => $older->getKey(), 'kind' => DeliverableKind::Deliverable, 'label' => 'Return', 'host_reference' => '1',
+            'uploaded_by' => $staff->getKey(), 'created_at' => '2026-04-20 09:00:00',
+        ])->save();
+        $newer = ServiceCycle::factory()->create([
+            'client_service_id' => $older->client_service_id, 'status' => CycleStatus::Open,
+            'period_start' => '2026-04-01', 'period_end' => '2026-06-30', 'period_label' => 'Q2 2026',
+            'due_date' => '2026-07-28', 'original_due_date' => '2026-07-28',
+        ]);
+        CycleStage::factory()->create(['cycle_id' => $newer->getKey(), 'name' => 'Filed', 'is_filing' => true]);
+
+        Livewire::test(ViewClientService::class, ['record' => $older->client_service_id])
+            ->assertActionVisible('approveClosure')
+            ->assertActionVisible('rejectClosure')
+            ->callAction('approveClosure', data: ['cycle_id' => (string) $older->getKey()])
+            ->assertHasNoActionErrors();
+
+        expect($older->fresh()->status)->toBe(CycleStatus::Closed)
+            ->and($newer->fresh()->status)->toBe(CycleStatus::Open);
+    });
+});
+
+it('changes the due date of the chosen open cycle and refuses cycles of other services', function (): void {
+    withServicePanel(function ($manager, $staff): void {
+        $this->actingAs($manager);
+        $older = serviceWithCycle($staff);
+        $older->forceFill(['period_start' => '2026-01-01', 'period_end' => '2026-03-31', 'period_label' => 'Q1 2026', 'due_date' => '2026-04-28', 'original_due_date' => '2026-04-28'])->save();
+        $newer = ServiceCycle::factory()->create([
+            'client_service_id' => $older->client_service_id, 'status' => CycleStatus::Open,
+            'period_start' => '2026-04-01', 'period_end' => '2026-06-30', 'period_label' => 'Q2 2026',
+            'due_date' => '2026-07-28', 'original_due_date' => '2026-07-28',
+        ]);
+        CycleStage::factory()->create(['cycle_id' => $newer->getKey(), 'name' => 'Filed', 'is_filing' => true]);
+        $foreign = serviceWithCycle($staff);
+
+        Livewire::test(ViewClientService::class, ['record' => $older->client_service_id])
+            ->callAction('changeDueDate', data: ['cycle_id' => (string) $older->getKey(), 'date' => '2026-05-05', 'reason' => 'Extension granted'])
+            ->assertHasNoActionErrors();
+        Livewire::test(ViewClientService::class, ['record' => $older->client_service_id])
+            ->callAction('changeDueDate', data: ['cycle_id' => (string) $foreign->getKey(), 'date' => '2026-12-01', 'reason' => 'Extension granted'])
+            ->assertHasActionErrors(['cycle_id']);
+
+        expect($older->fresh()->due_date->toDateString())->toBe('2026-05-05')
+            ->and($newer->fresh()->due_date->toDateString())->toBe('2026-07-28')
+            ->and($foreign->fresh()->due_date->toDateString())->toBe('2026-10-28');
+    });
 });

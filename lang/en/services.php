@@ -101,6 +101,7 @@ return [
         'change_due_date' => 'Change due date',
         'approve_closure' => 'Approve closure',
         'reject_closure' => 'Reject closure',
+        'invalid_cycle' => 'Choose a period of this service in the right status.',
         'discontinue' => 'Discontinue',
         'delete' => 'Delete',
         'delete_help' => 'Only services with no recorded activity can be deleted. The linked project is removed too.',
