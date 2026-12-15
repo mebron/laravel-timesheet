@@ -211,7 +211,7 @@ final class ServiceTemplateResource extends Resource
      * @param  class-string<\BackedEnum>  $enum
      * @return array<string, string>
      */
-    private static function enumOptions(string $enum): array
+    public static function enumOptions(string $enum): array
     {
         $options = [];
         foreach ($enum::cases() as $case) {

@@ -15,6 +15,7 @@ use Mebron\Timesheet\Filament\Pages\SettingsPage;
 use Mebron\Timesheet\Filament\Pages\TimesheetPage;
 use Mebron\Timesheet\Filament\Resources\ClientResource;
 use Mebron\Timesheet\Filament\Resources\ProjectResource;
+use Mebron\Timesheet\Filament\Resources\Services\ClientServiceResource;
 use Mebron\Timesheet\Filament\Resources\Services\ServiceTemplateResource;
 use Mebron\Timesheet\Filament\Resources\TaskResource;
 
@@ -42,7 +43,7 @@ final class TimesheetPlugin implements Plugin
         $panel->pages([TimesheetPage::class, ReviewPage::class, ReportsPage::class, SettingsPage::class]);
         $panel->resources([ClientResource::class, ProjectResource::class, TaskResource::class]);
         if (config('timesheet.features.services')) {
-            $panel->resources([ServiceTemplateResource::class]);
+            $panel->resources([ServiceTemplateResource::class, ClientServiceResource::class]);
         }
         FilamentAsset::register([
             Css::make('timesheet', __DIR__.'/../../resources/css/timesheet.css')->loadedOnRequest(),
