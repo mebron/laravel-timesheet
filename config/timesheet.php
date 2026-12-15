@@ -42,6 +42,7 @@ return [
     'services' => [
         'storage_disk' => 'local',
         'snooze_max_days' => 2,
+        'document_types' => [],
         'bindings' => [
             'client_directory' => null,
             'document_store' => null,

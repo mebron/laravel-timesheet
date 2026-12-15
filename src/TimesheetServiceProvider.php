@@ -11,8 +11,14 @@ use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 use Mebron\Timesheet\Commands\InstallCommand;
 use Mebron\Timesheet\Contracts\Clock;
+use Mebron\Timesheet\Contracts\Services\ClientDirectory;
+use Mebron\Timesheet\Contracts\Services\DeliverablePublisher;
+use Mebron\Timesheet\Contracts\Services\DocumentStore;
 use Mebron\Timesheet\Models\TimeEntry;
 use Mebron\Timesheet\Policies\TimeEntryPolicy;
+use Mebron\Timesheet\Services\ClientServices\Defaults\LocalDeliverablePublisher;
+use Mebron\Timesheet\Services\ClientServices\Defaults\LocalDocumentStore;
+use Mebron\Timesheet\Services\ClientServices\Defaults\NullClientDirectory;
 use Mebron\Timesheet\Support\SystemClock;
 
 final class TimesheetServiceProvider extends ServiceProvider
@@ -21,6 +27,18 @@ final class TimesheetServiceProvider extends ServiceProvider
     {
         $this->replaceConfigRecursivelyFrom(__DIR__.'/../config/timesheet.php', 'timesheet');
         $this->app->singleton(Clock::class, SystemClock::class);
+
+        foreach ([
+            'client_directory' => [ClientDirectory::class, NullClientDirectory::class],
+            'document_store' => [DocumentStore::class, LocalDocumentStore::class],
+            'deliverable_publisher' => [DeliverablePublisher::class, LocalDeliverablePublisher::class],
+        ] as $name => [$contract, $default]) {
+            $this->app->bind($contract, function ($app) use ($name, $default) {
+                $class = $app['config']->get('timesheet.services.bindings.'.$name);
+
+                return $app->make(is_string($class) ? $class : $default);
+            });
+        }
     }
 
     public function boot(Repository $config, Gate $gate): void
@@ -29,6 +47,7 @@ final class TimesheetServiceProvider extends ServiceProvider
         $gate->policy(TimeEntry::class, TimeEntryPolicy::class);
 
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+        $this->loadRoutesFrom(__DIR__.'/../routes/services.php');
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'timesheet');
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'timesheet');
 
@@ -91,12 +110,18 @@ final class TimesheetServiceProvider extends ServiceProvider
 
     private function validServices(mixed $values): bool
     {
-        if (! is_array($values) || ! $this->exactKeys($values, ['storage_disk', 'snooze_max_days', 'bindings', 'reminders'])) {
+        if (! is_array($values) || ! $this->exactKeys($values, ['storage_disk', 'snooze_max_days', 'document_types', 'bindings', 'reminders'])) {
             return false;
         }
 
         if (! $this->isIdentifier($values['storage_disk']) || ! is_int($values['snooze_max_days'])
             || $values['snooze_max_days'] < 1 || $values['snooze_max_days'] > 2) {
+            return false;
+        }
+
+        $types = $values['document_types'];
+        if (! is_array($types) || array_any(array_keys($types), fn ($key) => ! is_string($key) || $key === '')
+            || array_any($types, fn ($label) => ! is_string($label) || $label === '')) {
             return false;
         }
 
