@@ -470,3 +470,54 @@ it('puts a long-lived signed link into the filed notification and keeps in-page 
         expect($expires(app(LocalDeliverablePublisher::class)->notificationUrl($reference)))->toBe(now()->addMinutes(60)->getTimestamp());
     });
 });
+
+it('groups document reminders for all of a client\'s services into one per interval', function (): void {
+    withReminderFixture('2026-07-15', function (ReminderContext $ctx): void {
+        $ctx->service->forceFill(['name' => 'VAT return'])->save();
+        $tax = ClientService::factory()->create(['client_id' => $ctx->client->getKey(), 'assigned_user_id' => $ctx->staff->getKey(), 'name' => 'Corporate tax']);
+        $taxCycle = ServiceCycle::factory()->create([
+            'client_service_id' => $tax->getKey(), 'period_label' => 'FY 2026',
+            'due_date' => '2026-09-30', 'original_due_date' => '2026-09-30',
+        ]);
+        $content = app(CycleContentService::class);
+        $content->requestDocuments($ctx->staff, (int) $ctx->cycle->getKey(), [['document_type' => 'pan', 'label' => 'PAN card']]);
+        $ctx->at('2026-07-16');
+        $content->requestDocuments($ctx->staff, (int) $taxCycle->getKey(), [['document_type' => 'gst', 'label' => 'GST certificate']]);
+
+        $reminders = function () use ($ctx): array {
+            return Notification::sent($ctx->contact, ServiceReminder::class)
+                ->map(fn (ServiceReminder $n): array => $n->toArray($ctx->contact))
+                ->filter(fn (array $data): bool => $data['type'] === 'client_documents_requested')->values()->all();
+        };
+
+        Notification::fake();
+        $ctx->at('2026-07-18');
+        runReminders();
+        expect($reminders())->toBe([]);
+
+        Notification::fake();
+        $ctx->at('2026-07-19');
+        runReminders();
+        $sent = $reminders();
+        expect($sent)->toHaveCount(1)
+            ->and($sent[0]['subject_type'])->toBe('Client')
+            ->and($sent[0]['body'])->toContain('VAT return (Q3 2026): PAN card')
+            ->and($sent[0]['body'])->toContain('Corporate tax (FY 2026): GST certificate');
+
+        Notification::fake();
+        runReminders();
+        expect($reminders())->toBe([]);
+
+        foreach (['2026-07-20', '2026-07-21'] as $day) {
+            Notification::fake();
+            $ctx->at($day);
+            runReminders();
+            expect($reminders())->toBe([]);
+        }
+
+        Notification::fake();
+        $ctx->at('2026-07-22');
+        runReminders();
+        expect($reminders())->toHaveCount(1);
+    });
+});

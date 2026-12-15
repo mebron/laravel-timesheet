@@ -236,6 +236,10 @@ return [
             'title' => 'Documents needed for :service',
             'body' => 'Please provide the following for :service (:period): :documents.',
         ],
+        'client_documents_requested_grouped' => [
+            'title' => 'Documents still needed',
+            'body' => 'Please provide the documents still outstanding — :documents.',
+        ],
         'client_deadline_upcoming' => [
             'title' => ':service is due in :days days',
             'body' => ':service (:period) is due on :due. Documents still outstanding: :documents.',
