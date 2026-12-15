@@ -40,7 +40,28 @@ final readonly class TemplateData
     public static function fromArray(array $data, ?int $ignoreId = null): self
     {
         $types = array_keys(app(DocumentStore::class)->types());
-        $reminderKeys = array_keys((array) config('timesheet.services.reminders', []));
+        $reminderConfig = (array) config('timesheet.services.reminders', []);
+        $reminderKeys = array_keys($reminderConfig);
+
+        $dueRule = $data['due_rule'] ?? null;
+        if ($dueRule === [] || (is_array($dueRule) && in_array($dueRule['anchor'] ?? null, [null, ''], true))) {
+            $data['due_rule'] = null;
+        }
+
+        $reminderErrors = [];
+        if (is_array($data['reminder_settings'] ?? null)) {
+            $normalised = [];
+            foreach ($data['reminder_settings'] as $key => $value) {
+                $default = $reminderConfig[$key] ?? null;
+                $parsed = self::normaliseReminder($value, $default);
+                if ($parsed === null) {
+                    $reminderErrors[] = "Reminder setting [$key] must be ".(is_array($default) ? 'a list of whole days.' : (is_bool($default) ? 'true or false.' : 'a whole number of days.'));
+                } else {
+                    $normalised[$key] = $parsed;
+                }
+            }
+            $data['reminder_settings'] = $normalised;
+        }
 
         $validated = Validator::make($data, [
             'name' => ['required', 'string', 'max:255'],
@@ -70,7 +91,11 @@ final readonly class TemplateData
             'documents.*.required' => ['sometimes', 'boolean'],
             'reminder_settings' => ['nullable', 'array'],
             'reminder_settings.*' => ['present'],
-        ])->after(function ($validator) use ($data, $reminderKeys): void {
+        ])->after(function ($validator) use ($data, $reminderKeys, $reminderErrors): void {
+            foreach ($reminderErrors as $message) {
+                $validator->errors()->add('reminder_settings', $message);
+            }
+
             foreach ((array) ($data['fields'] ?? []) as $i => $field) {
                 if (is_array($field) && ($field['type'] ?? null) === FieldType::Select->value
                     && (! is_array($field['options'] ?? null) || $field['options'] === [])) {
@@ -127,5 +152,43 @@ final readonly class TemplateData
             ], $clean['documents'] ?? [])),
             reminderSettings: $clean['reminder_settings'] ?? null,
         );
+    }
+
+    /**
+     * Normalises a reminder override to the type of its config default; null when it does not fit.
+     *
+     * @return int|bool|list<int>|null
+     */
+    private static function normaliseReminder(mixed $value, mixed $default): int|bool|array|null
+    {
+        if (is_bool($default)) {
+            return match (true) {
+                is_bool($value) => $value,
+                in_array($value, [1, '1', 'true'], true) => true,
+                in_array($value, [0, '0', 'false'], true) => false,
+                default => null,
+            };
+        }
+
+        $parts = is_array($value) ? $value : (is_string($value) ? explode(',', $value) : [$value]);
+        $days = [];
+        foreach ($parts as $part) {
+            $part = is_string($part) ? trim($part) : $part;
+            $whole = is_int($part) || (is_string($part) && preg_match('/\A[0-9]+\z/', $part) === 1);
+            if (! $whole || (int) $part < 1) {
+                return null;
+            }
+            $days[] = (int) $part;
+        }
+
+        if ($days === []) {
+            return null;
+        }
+
+        if (is_array($default)) {
+            return $days;
+        }
+
+        return count($days) === 1 && ! is_array($value) ? $days[0] : null;
     }
 }

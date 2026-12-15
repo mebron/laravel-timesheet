@@ -194,3 +194,40 @@ it('scopes work to assignee or reviewer and recognises contacts and admins', fun
             ->and($access->admins()->map->getKey()->all())->toBe([$manager->getKey()]);
     });
 });
+
+it('treats an empty due rule or an empty anchor as no due rule', function (): void {
+    withTemplateFixture(function (): void {
+        expect(TemplateData::fromArray(vatTemplate(['due_rule' => [], 'code' => 'A']))->dueRule)->toBeNull()
+            ->and(TemplateData::fromArray(vatTemplate(['due_rule' => ['anchor' => null, 'offset' => null, 'unit' => null], 'code' => 'B']))->dueRule)->toBeNull()
+            ->and(TemplateData::fromArray(vatTemplate(['due_rule' => ['anchor' => '', 'offset' => '', 'unit' => ''], 'code' => 'C']))->dueRule)->toBeNull();
+    });
+});
+
+it('stores reminder overrides as integers and rejects non-numeric values', function (): void {
+    withTemplateFixture(function (): void {
+        $data = TemplateData::fromArray(vatTemplate(['reminder_settings' => [
+            'client_info_pending_every' => '3',
+            'due_approaching' => '15, 7,2',
+            'client_deadline_upcoming' => ['15', '7'],
+            'client_document_expiring' => '5',
+            'document_expiry_enabled' => 'false',
+        ]]));
+
+        $stored = $data->reminderSettings;
+        ksort($stored);
+        expect($stored)->toBe([
+            'client_deadline_upcoming' => [15, 7],
+            'client_document_expiring' => [5],
+            'client_info_pending_every' => 3,
+            'document_expiry_enabled' => false,
+            'due_approaching' => [15, 7, 2],
+        ]);
+
+        foreach (['abc', '3.5', '0', '1,x', ''] as $bad) {
+            expect(fn () => TemplateData::fromArray(vatTemplate(['reminder_settings' => ['due_approaching' => $bad]])))
+                ->toThrow(ValidationException::class);
+        }
+        expect(fn () => TemplateData::fromArray(vatTemplate(['reminder_settings' => ['client_info_pending_every' => 'soon']])))
+            ->toThrow(ValidationException::class);
+    });
+});
