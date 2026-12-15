@@ -93,6 +93,11 @@ final class CycleWorkspacePage extends AuthorizedPage
 
     public function getTitle(): string
     {
+        // Permission plugins such as Shield build page labels from unmounted instances: no cycle yet.
+        if ($this->cycleId === 0) {
+            return (string) __('timesheet::services.work.workspace');
+        }
+
         $cycle = $this->cycle();
 
         return trim((string) $cycle->service?->getAttribute('name').' - '.(string) $cycle->getAttribute('period_label'), ' -');
