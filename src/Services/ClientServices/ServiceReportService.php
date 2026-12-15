@@ -225,7 +225,7 @@ final readonly class ServiceReportService
         $rows = [];
 
         foreach ($labels as $staffId => $label) {
-            $rows[] = [$label, $open[$staffId], $delayed[$staffId], $upcoming[$staffId], $seconds[$staffId]];
+            $rows[] = [$label, $open[$staffId], $delayed[$staffId], $upcoming[$staffId], round($seconds[$staffId] / 3600, 2)];
         }
 
         return [

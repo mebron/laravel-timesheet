@@ -175,6 +175,10 @@ it('builds the remaining reports', function (): void {
             'user_id' => $staff->getKey(), 'task_id' => $task->getKey(), 'work_date' => '2026-07-01',
             'duration_seconds' => 3600, 'activity_note' => 'x', 'entry_type' => 'manual', 'status' => EntryStatus::Approved,
         ])->save();
+        (new TimeEntry)->forceFill([
+            'user_id' => $staff->getKey(), 'task_id' => $task->getKey(), 'work_date' => '2026-07-02',
+            'duration_seconds' => 1800, 'activity_note' => 'x', 'entry_type' => 'manual', 'status' => EntryStatus::Approved,
+        ])->save();
         $store->docs = [new ClientDocumentData('a', 'pan', 'PAN', CarbonImmutable::parse('2026-07-30', 'UTC'), null)];
         $reports = app(ServiceReportService::class);
         $none = ServiceReportFilters::fromArray([]);
@@ -183,11 +187,13 @@ it('builds the remaining reports', function (): void {
         $workload = $reports->rows($reporter, ServiceReport::StaffWorkload, $none);
         $register = $reports->rows($reporter, ServiceReport::ClientRegister, ServiceReportFilters::fromArray(['from' => '2026-03-01', 'to' => '2026-03-31']));
         $emptyRegister = $reports->rows($reporter, ServiceReport::ClientRegister, ServiceReportFilters::fromArray(['from' => '2026-04-01', 'to' => '2026-04-30']));
+        $firstDay = $reports->rows($reporter, ServiceReport::StaffWorkload, ServiceReportFilters::fromArray(['from' => '2026-07-01', 'to' => '2026-07-01']));
         $expiry = $reports->rows($reporter, ServiceReport::DocumentExpiry, $none);
 
         expect($calendar['columns'])->toBe(['Due date', 'Client', 'Service', 'Period', 'Staff', 'Status'])
             ->and($calendar['rows'][0][0])->toBe('2026-07-20')
-            ->and($workload['rows'])->toBe([[HostUser::label($staff), 1, 1, 0, 3600]])
+            ->and($workload['rows'])->toBe([[HostUser::label($staff), 1, 1, 0, 1.5]])
+            ->and($firstDay['rows'][0][4])->toBe(1.0)
             ->and($register['rows'])->toHaveCount(1)
             ->and($register['rows'][0][6])->toBe('2026-03-01')
             ->and($emptyRegister['rows'])->toBe([])
