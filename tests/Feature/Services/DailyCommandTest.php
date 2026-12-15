@@ -127,3 +127,18 @@ it('marks overdue stages delayed', function (): void {
         expect($stage->getAttribute('status'))->toBe(StageStatus::Delayed);
     });
 });
+
+it('isolates a failing service, still marks overdue stages and exits non-zero', function (): void {
+    withDailyFixture('2026-02-09 09:00:00', function (RecordsFixture $fx): void {
+        $broken = monthlyService($fx, ['due_rule' => ['anchor' => 'not_an_anchor', 'offset' => 1, 'unit' => 'days']]);
+        $healthy = monthlyService($fx);
+
+        $this->artisan('timesheet:services:daily')
+            ->expectsOutputToContain("Service #{$broken->getKey()} failed:")
+            ->expectsOutput('Created 1 cycle(s); marked 2 stage(s) delayed.')
+            ->assertExitCode(1);
+
+        expect(ServiceCycle::query()->where('client_service_id', $broken->getKey())->count())->toBe(1)
+            ->and(ServiceCycle::query()->where('client_service_id', $healthy->getKey())->count())->toBe(2);
+    });
+});

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Mebron\Timesheet\Services\ClientServices;
 
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Mebron\Timesheet\Enums\Services\Frequency;
 use Mebron\Timesheet\Enums\Services\ServiceStatus;
 use Mebron\Timesheet\Models\Services\ClientService;
 use Mebron\Timesheet\Support\Services\Period;
 use Mebron\Timesheet\Support\Services\PeriodCalculator;
+use Throwable;
 
 /** Creates the work cycles that have fallen due for active recurring services. */
 final readonly class CycleGenerator
@@ -20,8 +22,13 @@ final readonly class CycleGenerator
         private PeriodCalculator $periods,
     ) {}
 
-    /** Returns the number of cycles created. A service that missed several periods catches up on all of them. */
-    public function generate(CarbonImmutable $today): int
+    /**
+     * Returns the number of cycles created. A service that missed several periods catches up on them.
+     * Each service runs in isolation: a failure is reported, passed to $onFailure, and the next service runs.
+     *
+     * @param  (Closure(ClientService, Throwable): void)|null  $onFailure
+     */
+    public function generate(CarbonImmutable $today, ?Closure $onFailure = null): int
     {
         $created = 0;
 
@@ -31,7 +38,15 @@ final readonly class CycleGenerator
             ->orderBy('id');
 
         foreach ($services->lazyById() as $service) {
-            $created += $this->catchUp($service, $today);
+            try {
+                $created += $this->catchUp($service, $today);
+            } catch (Throwable $e) {
+                report($e);
+
+                if ($onFailure !== null) {
+                    $onFailure($service, $e);
+                }
+            }
         }
 
         return $created;
