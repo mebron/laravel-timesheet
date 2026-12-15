@@ -263,3 +263,7 @@ it('keeps date-setting actions for managers only', function (): void {
         expect($stage->fresh()->planned_date->toDateString())->toBe('2026-05-22');
     });
 });
+
+it('gives the cycle workspace a title before it is mounted, so permission plugins can label it', function () {
+    expect((new CycleWorkspacePage)->getTitle())->toBe('Workspace');
+});
