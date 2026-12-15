@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mebron\Timesheet\Models\Services;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,8 +14,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Mebron\Timesheet\Casts\UtcDateTime;
 use Mebron\Timesheet\Database\Factories\Services\ServiceCycleFactory;
 use Mebron\Timesheet\Enums\Services\CycleStatus;
+use Mebron\Timesheet\Enums\Services\StageStatus;
 use Mebron\Timesheet\Models\Concerns\UsesUtcTimestamps;
 use Mebron\Timesheet\Support\HostUser;
+use Mebron\Timesheet\Support\Services\DelayEvaluator;
 
 #[UseFactory(ServiceCycleFactory::class)]
 final class ServiceCycle extends Model
@@ -82,5 +85,22 @@ final class ServiceCycle extends Model
     public function closer(): BelongsTo
     {
         return $this->belongsTo(app(HostUser::class)->model()::class, 'closed_by');
+    }
+
+    /** Whether any stage is delayed (by status or by the delay rule) or the due date has passed. */
+    public function isFlagged(CarbonImmutable $today): bool
+    {
+        $due = $this->getAttribute('due_date');
+
+        if ($due instanceof CarbonImmutable && $due->toDateString() < $today->toDateString()) {
+            return true;
+        }
+
+        $evaluator = new DelayEvaluator;
+
+        return $this->stages->contains(
+            fn (CycleStage $stage): bool => $stage->getAttribute('status') === StageStatus::Delayed
+                || $evaluator->isDelayed($stage->getAttribute('planned_date'), $stage->getAttribute('actual_date'), $today),
+        );
     }
 }
