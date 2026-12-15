@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mebron\Timesheet\Models;
 
 use DomainException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,8 @@ use Mebron\Timesheet\Casts\UtcDateTime;
 use Mebron\Timesheet\Database\Factories\ClientFactory;
 use Mebron\Timesheet\Enums\ClientType;
 use Mebron\Timesheet\Models\Concerns\UsesUtcTimestamps;
+use Mebron\Timesheet\Models\Services\ClientService;
+use Mebron\Timesheet\Support\HostUser;
 
 #[UseFactory(ClientFactory::class)]
 final class Client extends Model
@@ -56,6 +59,7 @@ final class Client extends Model
             'updated_at' => UtcDateTime::class,
             'archived_at' => UtcDateTime::class,
             'type' => ClientType::class,
+            'host_key' => 'string',
         ];
     }
 
@@ -63,5 +67,26 @@ final class Client extends Model
     public function projects(): HasMany
     {
         return $this->hasMany(Project::class);
+    }
+
+    /** @return HasMany<ClientService, $this> */
+    public function services(): HasMany
+    {
+        return $this->hasMany(ClientService::class);
+    }
+
+    /** The host user this client maps to through host_key, or null when unmapped or missing. */
+    public function contact(): ?Authenticatable
+    {
+        $hostKey = $this->getAttribute('host_key');
+
+        if (! is_string($hostKey)) {
+            return null;
+        }
+
+        $model = app(HostUser::class)->model();
+        $found = $model->newQuery()->find($hostKey);
+
+        return $found instanceof Authenticatable ? $found : null;
     }
 }
