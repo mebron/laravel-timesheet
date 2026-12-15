@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Mebron\Timesheet\Contracts\Clock;
 use Mebron\Timesheet\Contracts\Services\ClientDirectory;
@@ -20,6 +21,7 @@ use Mebron\Timesheet\Enums\Services\CycleStatus;
 use Mebron\Timesheet\Enums\Services\Frequency;
 use Mebron\Timesheet\Enums\Services\ServiceStatus;
 use Mebron\Timesheet\Enums\Services\StageStatus;
+use Mebron\Timesheet\Events\Services\DocumentsRequested;
 use Mebron\Timesheet\Events\Services\ServiceAssigned;
 use Mebron\Timesheet\Models\AuditEvent;
 use Mebron\Timesheet\Models\Client;
@@ -27,6 +29,7 @@ use Mebron\Timesheet\Models\Project;
 use Mebron\Timesheet\Models\Services\ClientService;
 use Mebron\Timesheet\Models\Services\DocumentRequest;
 use Mebron\Timesheet\Models\Services\ServiceTemplate;
+use Mebron\Timesheet\Notifications\Services\ServiceReminder;
 use Mebron\Timesheet\Services\ClientServices\CycleFactory;
 use Mebron\Timesheet\Services\ClientServices\OnboardingService;
 use Mebron\Timesheet\Services\ClientServices\TemplateService;
@@ -132,7 +135,7 @@ function withOnboardingFixture(Closure $test, array $documents = []): void
         Gate::define('timesheet.services.manage', fn ($actor) => $actor->is($manager));
         $template = onboardingTemplate($manager);
         $client = Client::factory()->create(['name' => 'Acme Trading']);
-        $test($manager, $staff, $reviewer, $template, $client, $store);
+        $test($manager, $staff, $reviewer, $template, $client, $store, $fixture);
     } finally {
         $fixture->down();
     }
@@ -476,5 +479,36 @@ it('rejects onboarding when the client already has a project with the service co
             ->toThrow(DomainException::class, 'service_project_code_taken')
             ->and(ClientService::query()->exists())->toBeFalse()
             ->and(Project::query()->where('client_id', $client->getKey())->count())->toBe(1);
+    });
+});
+
+it('tells the client about checklist document requests created at onboarding, once', function (): void {
+    withOnboardingFixture(function ($manager, $staff, $reviewer, $template, $client, $store, $fixture): void {
+        $contact = $fixture->employee();
+        DB::table('timesheet_client_contacts')->insert(['client_id' => $client->getKey(), 'user_id' => $contact->getKey()]);
+        Notification::fake();
+
+        $service = app(OnboardingService::class)->create($manager, OnboardingData::fromArray(onboardingInput($template, $client, $staff)));
+
+        $sent = Notification::sent($contact, ServiceReminder::class)->map(fn (ServiceReminder $n): string => $n->toArray($contact)['type'])->all();
+        expect($sent)->toBe(['client_documents_requested'])
+            ->and(DocumentRequest::query()->where('cycle_id', $service->cycles()->sole()->getKey())->count())->toBe(2);
+    });
+});
+
+it('fires the documents requested event for checklist requests of a generated cycle', function (): void {
+    withOnboardingFixture(function ($manager, $staff, $reviewer, $template, $client): void {
+        $this->travelTo(CarbonImmutable::parse('2026-05-10 09:00:00', 'UTC'));
+        $service = app(OnboardingService::class)->create($manager, OnboardingData::fromArray(onboardingInput($template, $client, $staff)));
+        Event::fake([DocumentsRequested::class]);
+        app()->instance(Clock::class, new TestClock(CarbonImmutable::parse('2026-07-02 09:00:00', 'UTC')));
+
+        $this->artisan('timesheet:services:daily')->assertExitCode(0);
+
+        $q3 = $service->cycles()->reorder('period_start', 'desc')->first();
+        $ids = DocumentRequest::query()->where('cycle_id', $q3->getKey())->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        expect($q3->getAttribute('period_label'))->toBe('Q3 2026')->and($ids)->toHaveCount(2);
+        Event::assertDispatchedTimes(DocumentsRequested::class, 1);
+        Event::assertDispatched(DocumentsRequested::class, fn (DocumentsRequested $e): bool => $e->cycleId === (int) $q3->getKey() && $e->requestIds === $ids);
     });
 });

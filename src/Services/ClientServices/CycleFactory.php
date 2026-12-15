@@ -13,6 +13,7 @@ use Mebron\Timesheet\Enums\Services\AwaitsClient;
 use Mebron\Timesheet\Enums\Services\CycleStatus;
 use Mebron\Timesheet\Enums\Services\DocumentRequestStatus;
 use Mebron\Timesheet\Enums\Services\StageStatus;
+use Mebron\Timesheet\Events\Services\DocumentsRequested;
 use Mebron\Timesheet\Models\Services\ClientService;
 use Mebron\Timesheet\Models\Services\CycleStage;
 use Mebron\Timesheet\Models\Services\DocumentRequest;
@@ -122,7 +123,10 @@ final readonly class CycleFactory
         }, 3);
     }
 
-    /** A request is a renewal when the client has the document on file but it is not valid at the due date. */
+    /**
+     * A request is a renewal when the client has the document on file but it is not valid at the due date.
+     * The client is told about the batch as for a manual request (the event waits for the commit).
+     */
     private function requestDocuments(ClientService $service, ServiceCycle $cycle, CarbonImmutable $due): void
     {
         $template = $service->template;
@@ -146,6 +150,7 @@ final readonly class CycleFactory
         }
 
         $now = $this->clock->now()->utc();
+        $ids = [];
         foreach ($template->documents as $document) {
             $type = (string) $document->getAttribute('document_type');
 
@@ -153,7 +158,8 @@ final readonly class CycleFactory
                 continue;
             }
 
-            (new DocumentRequest)->forceFill([
+            $request = new DocumentRequest;
+            $request->forceFill([
                 'cycle_id' => $cycle->getKey(),
                 'document_type' => $type,
                 'label' => $document->getAttribute('label'),
@@ -161,6 +167,11 @@ final readonly class CycleFactory
                 'status' => DocumentRequestStatus::Requested,
                 'requested_at' => $now,
             ])->save();
+            $ids[] = (int) $request->getKey();
+        }
+
+        if ($ids !== []) {
+            event(new DocumentsRequested((int) $cycle->getKey(), $ids));
         }
     }
 
