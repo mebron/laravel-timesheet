@@ -12,6 +12,7 @@ use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 use Mebron\Timesheet\Commands\InstallCommand;
 use Mebron\Timesheet\Commands\ServicesDailyCommand;
+use Mebron\Timesheet\Commands\ServicesImportClientsCommand;
 use Mebron\Timesheet\Commands\ServicesRemindCommand;
 use Mebron\Timesheet\Contracts\Clock;
 use Mebron\Timesheet\Contracts\Services\ClientDirectory;
@@ -88,7 +89,7 @@ final class TimesheetServiceProvider extends ServiceProvider
         $this->registerPortalComponents();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([InstallCommand::class, ServicesDailyCommand::class, ServicesRemindCommand::class]);
+            $this->commands([InstallCommand::class, ServicesDailyCommand::class, ServicesImportClientsCommand::class, ServicesRemindCommand::class]);
         }
     }
 

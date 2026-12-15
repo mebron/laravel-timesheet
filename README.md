@@ -60,6 +60,41 @@ Use `config/timesheet.php` to set the organization timezone, ISO weekday for the
 
 Excel and PDF downloads use the currently applied filters and are streamed to the requesting user. The service rechecks report and export permissions and project scope before delivery. Bound the date range and row counts in `export_limits`. The PDF has a separate row cap for rendering. Report and export totals can reflect changes made between requests.
 
+### Client services
+
+The optional Client Services module (recurring client work with cycles, stages, reminders, a client portal and deliverables) is controlled by two feature flags in `config/timesheet.php`: `timesheet.features.services` and `timesheet.features.client_portal`. Run `php artisan migrate` after upgrading. The in-app notifications use Laravel's `notifications` table, which is required: run `php artisan make:notifications-table` and migrate if the host does not have it yet.
+
+**Capabilities.** Register these abilities with `Gate::define` like the others above. Undefined abilities deny access.
+
+| Default ability | Capability | Grants |
+|---|---|---|
+| `timesheet.services.manage` | `services_manage` | Manage client services, templates, assignments, documents and imports. |
+| `timesheet.services.work` | `services_work` | Work assigned services and move stages forward. |
+| `timesheet.services.reports` | `services_reports` | Read service reports. |
+
+**Contracts.** The host supplies its own client and document handling by implementing three contracts in `Mebron\Timesheet\Contracts\Services` and naming the classes in `config/timesheet.php` under `services.bindings`. A `null` value keeps the package default.
+
+| Contract | Binding key | Default |
+|---|---|---|
+| `ClientDirectory` | `services.bindings.client_directory` | `NullClientDirectory` (no host clients) |
+| `DocumentStore` | `services.bindings.document_store` | `LocalDocumentStore` (the `services.storage_disk` disk) |
+| `DeliverablePublisher` | `services.bindings.deliverable_publisher` | `LocalDeliverablePublisher` |
+
+`ClientDirectory::resolve($hostKey, $actor)` must find or create the package `Client` for the host key, store it in `host_key` and keep its portal contact in `timesheet_client_contacts`. It must be idempotent.
+
+**Importing clients.** Once a `ClientDirectory` is bound, run `php artisan timesheet:services:import-clients --actor=<user id>`. The actor must hold `services_manage`. The command calls `resolve()` for every key from `all()` and prints how many clients were created and updated. It is safe to run again.
+
+**Scheduling.** Schedule both commands daily at 06:00 in the organization time zone in the host's `routes/console.php`:
+
+```php
+Schedule::command('timesheet:services:daily')->dailyAt('06:00')->timezone(config('timesheet.timezone'));
+Schedule::command('timesheet:services:remind')->dailyAt('06:00')->timezone(config('timesheet.timezone'));
+```
+
+`timesheet:services:daily` creates the next cycles and marks late stages as delayed. `timesheet:services:remind` sends the reminders and is safe to run more than once a day.
+
+**Client portal.** With Livewire installed and `client_portal` enabled, the package registers the components `timesheet-services.my-services`, `timesheet-services.action-needed`, `timesheet-services.notifications-bell` and `timesheet-services.notifications-list`. Use them as `<livewire:timesheet-services.my-services />` in the host layout. To customize the markup, publish the views with `php artisan vendor:publish --tag=timesheet-portal-views`.
+
 ### Upgrades
 
 Read the changelog, verify the new dependency constraints in a disposable host, and back up the host database according to its normal procedures. Update the package through Composer, merge new configuration defaults, review the migration plan and run the forward migrations. Republish Filament assets if using the panel. Test the upgrade from the previously installed version before deploying it. Preserve package history when changing the host user model, key type, or organization time zone.

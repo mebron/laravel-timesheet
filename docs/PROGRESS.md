@@ -125,3 +125,8 @@ T31 is cancelled. The package and its optional built-in Filament plugin are the 
 
 - Added guard-scoped role filters and optional external client contacts. The settings page requires `timesheet.manage`. Existing selections survive filter changes, new assignments are checked server-side, and client contacts confer no permissions.
 - `composer test` passed (44 tests, 421 assertions, one MySQL-only test deferred). `composer test -- --group=database` passed on disposable MySQL 8.4.7 (20 tests, 244 assertions), including the deferred concurrency test. Strict Composer validation, Pint, serial Larastan and workflow YAML validation passed. Both `php tests/Fixtures/core-host/smoke.php` invocations passed without Filament or Livewire.
+
+### 2026-12-15 — Client Services module (v1.4.0)
+
+- Added the `timesheet:services:import-clients --actor=<id>` command (requires `services_manage`; idempotent; reports created and updated counts), the README "Client services" section and the v1.4.0 changelog entry. v1.4.0 is not tagged or merged yet; that awaits owner approval.
+- Verification: see the task 19 report; `composer check` passed.
