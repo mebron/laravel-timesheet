@@ -165,6 +165,71 @@ final readonly class MasterDataService
         }, 3);
     }
 
+    /**
+     * Replaces a service project's members on the project and all its tasks.
+     * Internal: the caller authorizes (services_manage) and owns the surrounding transaction.
+     *
+     * @param  list<int|string>  $memberIds
+     */
+    public function syncServiceMembers(Authenticatable $actor, Project $project, array $memberIds): void
+    {
+        $memberIds = array_values(array_unique($memberIds));
+
+        DB::transaction(function () use ($actor, $project, $memberIds): void {
+            $project = Project::query()->whereKey($project->getKey())->lockForUpdate()->firstOrFail();
+            $current = DB::table('timesheet_project_user')->where('project_id', $project->getKey())->pluck('user_id')->all();
+            $this->validateNewStaff($memberIds, $current);
+
+            $project->users()->sync($memberIds);
+            $this->audit->record($actor, $project, 'members_updated', metadata: ['member_count' => count($memberIds)]);
+
+            foreach (Task::query()->where('project_id', $project->getKey())->lockForUpdate()->get() as $task) {
+                $task->users()->sync($memberIds);
+                $this->audit->record($actor, $task, 'members_updated', metadata: ['member_count' => count($memberIds)]);
+            }
+        }, 3);
+    }
+
+    /** Internal: the caller authorizes (services_manage) and owns the surrounding transaction. */
+    public function archiveServiceProject(Authenticatable $actor, Project $project): void
+    {
+        DB::transaction(function () use ($actor, $project): void {
+            $locked = Project::query()->whereKey($project->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->getAttribute('archived_at') === null) {
+                $locked->forceFill(['archived_at' => now('UTC')])->save();
+                $this->audit->record($actor, $locked, 'archived');
+            }
+        }, 3);
+    }
+
+    /**
+     * Deletes a service project and its tasks, only while no time was ever logged against them.
+     * Internal: the caller authorizes (services_manage) and owns the surrounding transaction.
+     */
+    public function deleteServiceProject(Authenticatable $actor, Project $project): void
+    {
+        DB::transaction(function () use ($actor, $project): void {
+            $project = Project::query()->whereKey($project->getKey())->lockForUpdate()->firstOrFail();
+            $taskIds = Task::query()->where('project_id', $project->getKey())->lockForUpdate()->pluck('id')->all();
+
+            if (TimeEntry::query()->whereIn('task_id', $taskIds)->exists() || TimerSession::query()->whereIn('task_id', $taskIds)->exists()) {
+                throw new DomainException('project_has_time');
+            }
+
+            DB::table('timesheet_task_user')->whereIn('task_id', $taskIds)->delete();
+            DB::table('timesheet_project_user')->where('project_id', $project->getKey())->delete();
+
+            foreach (Task::query()->whereIn('id', $taskIds)->get() as $task) {
+                $task->delete();
+                $this->audit->record($actor, $task, 'deleted');
+            }
+
+            $project->delete();
+            $this->audit->record($actor, $project, 'deleted');
+        }, 3);
+    }
+
     public function archive(Authenticatable $actor, Client|Project|Task $record): void
     {
         $this->authorize($actor);
