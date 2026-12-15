@@ -231,3 +231,54 @@ it('marks overdue unfinished stages delayed and returns the count', function ():
             ->and(app(StageService::class)->markOverdueDelayed(stageDay('2026-07-15')))->toBe(0);
     });
 });
+
+it('rejects an actual date later than a following stage and clearing one a following stage depends on', function (): void {
+    withStageFixture(function ($manager, $staff, $reviewer, $stranger, $cycle, $stages): void {
+        $service = app(StageService::class);
+        $service->update($staff, (int) $stages['Preparation']->getKey(), StageStatus::Done, stageDay('2026-07-09'), null, null);
+        $service->update($staff, (int) $stages['Review']->getKey(), StageStatus::Done, stageDay('2026-07-10'), null, null);
+
+        try {
+            $service->update($staff, (int) $stages['Preparation']->getKey(), StageStatus::Done, stageDay('2026-07-11'), DelayReason::Other, 'Re-dated after review');
+            $this->fail('expected validation exception');
+        } catch (ValidationException $e) {
+            expect($e->errors())->toHaveKey('actual_date');
+        }
+
+        expect(fn () => $service->update($staff, (int) $stages['Preparation']->getKey(), StageStatus::InProgress, null, DelayReason::Other, 'Clearing the date again'))
+            ->toThrow(ValidationException::class);
+    });
+});
+
+it('does not treat a stage completed on its planned day as delayed under a non-UTC app timezone', function (): void {
+    $original = date_default_timezone_get();
+    config(['app.timezone' => 'Asia/Dubai']);
+    date_default_timezone_set('Asia/Dubai');
+
+    try {
+        withStageFixture(function ($manager, $staff, $reviewer, $stranger, $cycle, $stages): void {
+            $stage = app(StageService::class)->update($staff, (int) $stages['Preparation']->getKey(), StageStatus::Done, stageDay('2026-07-10'), null, null);
+
+            expect($stage->getAttribute('status'))->toBe(StageStatus::Done)
+                ->and($stage->getAttribute('delay_reason'))->toBeNull();
+        });
+    } finally {
+        date_default_timezone_set($original);
+    }
+});
+
+it('keeps a delay in history when a late update has a reason but no actual date, even after it is cleared', function (): void {
+    withStageFixture(function ($manager, $staff, $reviewer, $stranger, $cycle, $stages): void {
+        $service = app(StageService::class);
+        $id = (int) $stages['Preparation']->getKey();
+        $service->update($staff, $id, StageStatus::InProgress, null, DelayReason::Workload, 'Team is stretched this week');
+        $service->update($staff, $id, StageStatus::Done, stageDay('2026-07-14'), DelayReason::ClientDelay, 'Client documents arrived late');
+
+        $changes = $stages['Preparation']->dateChanges()->get();
+        $delay = $changes->firstWhere('field', 'delay');
+
+        expect($delay->getAttribute('delay_reason'))->toBe(DelayReason::Workload)
+            ->and($delay->getAttribute('reason'))->toBe('Team is stretched this week')
+            ->and($changes->firstWhere('field', 'actual_date')->getAttribute('delay_reason'))->toBe(DelayReason::ClientDelay);
+    });
+});

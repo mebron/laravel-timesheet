@@ -16,9 +16,9 @@ final readonly class DelayEvaluator
         }
 
         if ($actual !== null) {
-            return $actual->startOfDay()->greaterThan($planned->startOfDay());
+            return $actual->toDateString() > $planned->toDateString();
         }
 
-        return $planned->startOfDay()->lessThan($today->startOfDay());
+        return $planned->toDateString() < $today->toDateString();
     }
 }

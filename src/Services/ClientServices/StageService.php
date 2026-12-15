@@ -55,21 +55,25 @@ final readonly class StageService
                 throw ValidationException::withMessages(['actual_date' => 'An actual date is required to mark a stage done.']);
             }
 
-            if ($actual !== null) {
-                if ($actual->greaterThan($today)) {
+            $actualDay = $actual?->toDateString();
+            $oldActual = $stage->getAttribute('actual_date')?->toDateString();
+            $previousDay = $this->neighbourActual($stage, false);
+            $nextDay = $this->neighbourActual($stage, true);
+
+            if ($actualDay !== null) {
+                if ($actualDay > $today->toDateString()) {
                     throw ValidationException::withMessages(['actual_date' => 'The actual date cannot be in the future.']);
                 }
 
-                $previous = CycleStage::query()
-                    ->where('cycle_id', $stage->getAttribute('cycle_id'))
-                    ->where('position', '<', $stage->getAttribute('position'))
-                    ->whereNotNull('actual_date')
-                    ->orderByDesc('position')
-                    ->first();
-
-                if ($previous !== null && $actual->lessThan($previous->getAttribute('actual_date'))) {
+                if ($previousDay !== null && $actualDay < $previousDay) {
                     throw ValidationException::withMessages(['actual_date' => 'The actual date cannot be earlier than the previous stage.']);
                 }
+
+                if ($nextDay !== null && $actualDay > $nextDay) {
+                    throw ValidationException::withMessages(['actual_date' => 'The actual date cannot be later than a following stage.']);
+                }
+            } elseif ($oldActual !== null && $nextDay !== null) {
+                throw ValidationException::withMessages(['actual_date' => 'The actual date cannot be cleared while a following stage has one.']);
             }
 
             $planned = $stage->getAttribute('planned_date');
@@ -85,8 +89,10 @@ final readonly class StageService
                 }
             }
 
-            $oldActual = $stage->getAttribute('actual_date')?->toDateString();
             $newStatus = $delayed && $status !== StageStatus::Done ? StageStatus::Delayed : $status;
+
+            $oldReason = $stage->getAttribute('delay_reason');
+            $oldExplanation = $stage->getAttribute('delay_explanation');
 
             $stage->forceFill([
                 'status' => $newStatus,
@@ -96,7 +102,9 @@ final readonly class StageService
             ])->save();
 
             if ($oldActual !== $actual?->toDateString()) {
-                $this->recordChange($stage, 'actual_date', $oldActual, $actual?->toDateString(), $delayed ? $explanation : null, $delayed ? $reason : null, $actor);
+                $this->recordChange($stage, 'actual_date', $oldActual, $actualDay, $delayed ? $explanation : null, $delayed ? $reason : null, $actor);
+            } elseif ($delayed && ($oldReason !== $reason || $oldExplanation !== $explanation)) {
+                $this->recordChange($stage, 'delay', $oldReason?->value, $reason->value, $explanation, $reason, $actor);
             }
 
             $this->audit->record($actor, $stage, 'updated', $delayed ? $explanation : null, [
@@ -225,6 +233,19 @@ final readonly class StageService
         }
     }
 
+    private function neighbourActual(CycleStage $stage, bool $after): ?string
+    {
+        $query = CycleStage::query()
+            ->where('cycle_id', $stage->getAttribute('cycle_id'))
+            ->whereNotNull('actual_date');
+
+        $found = $after
+            ? $query->where('position', '>', $stage->getAttribute('position'))->orderBy('position')->first()
+            : $query->where('position', '<', $stage->getAttribute('position'))->orderByDesc('position')->first();
+
+        return $found?->getAttribute('actual_date')?->toDateString();
+    }
+
     private function requireReason(string $reason): string
     {
         $reason = trim($reason);
@@ -255,7 +276,7 @@ final readonly class StageService
             'reason' => $reason,
             'delay_reason' => $delay,
             'actor_id' => $actor->getAuthIdentifier(),
-            'created_at' => now('UTC'),
+            'created_at' => $this->clock->now(),
         ])->save();
     }
 }
