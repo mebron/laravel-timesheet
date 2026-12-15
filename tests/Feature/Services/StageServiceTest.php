@@ -165,14 +165,17 @@ it('changes a planned date only with a reason and keeps the original', function 
         $service = app(StageService::class);
         $id = (int) $stages['Review']->getKey();
 
+        expect(fn () => $service->changePlannedDate($staff, $id, stageDay('2026-07-22'), 'Client asked for more time'))
+            ->toThrow(AuthorizationException::class);
+
         try {
-            $service->changePlannedDate($staff, $id, stageDay('2026-07-22'), '  ');
+            $service->changePlannedDate($manager, $id, stageDay('2026-07-22'), '  ');
             $this->fail('expected validation exception');
         } catch (ValidationException $e) {
             expect($e->errors())->toHaveKey('reason');
         }
 
-        $service->changePlannedDate($staff, $id, stageDay('2026-07-22'), 'Client asked for more time');
+        $service->changePlannedDate($manager, $id, stageDay('2026-07-22'), 'Client asked for more time');
         $stage = $stages['Review']->refresh();
         $change = $stage->dateChanges()->sole();
 
@@ -189,10 +192,12 @@ it('changes the cycle due date with a reason, keeping the original and recording
     withStageFixture(function ($manager, $staff, $reviewer, $stranger, $cycle, $stages): void {
         $service = app(StageService::class);
 
-        expect(fn () => $service->changeDueDate($staff, (int) $cycle->getKey(), stageDay('2026-08-05'), ''))
+        expect(fn () => $service->changeDueDate($staff, (int) $cycle->getKey(), stageDay('2026-08-05'), 'Extension granted'))
+            ->toThrow(AuthorizationException::class);
+        expect(fn () => $service->changeDueDate($manager, (int) $cycle->getKey(), stageDay('2026-08-05'), ''))
             ->toThrow(ValidationException::class);
 
-        $service->changeDueDate($staff, (int) $cycle->getKey(), stageDay('2026-08-05'), 'Extension granted');
+        $service->changeDueDate($manager, (int) $cycle->getKey(), stageDay('2026-08-05'), 'Extension granted');
         $cycle->refresh();
         $change = $stages['Filed']->dateChanges()->sole();
 
@@ -206,7 +211,10 @@ it('changes the cycle due date with a reason, keeping the original and recording
 
 it('adds a stage after a position and renumbers', function (): void {
     withStageFixture(function ($manager, $staff, $reviewer, $stranger, $cycle, $stages): void {
-        $new = app(StageService::class)->addStage($staff, (int) $cycle->getKey(), 'Quality check', stageDay('2026-07-22'), 1);
+        expect(fn () => app(StageService::class)->addStage($staff, (int) $cycle->getKey(), 'X', null, 0))
+            ->toThrow(AuthorizationException::class);
+
+        $new = app(StageService::class)->addStage($manager, (int) $cycle->getKey(), 'Quality check', stageDay('2026-07-22'), 1);
 
         expect($new->getAttribute('position'))->toBe(2)
             ->and($new->getAttribute('original_planned_date')->toDateString())->toBe('2026-07-22')

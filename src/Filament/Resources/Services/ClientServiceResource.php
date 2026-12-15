@@ -151,10 +151,11 @@ final class ClientServiceResource extends Resource
             TextColumn::make('start_date')->label(self::t('start_date'))->date()->sortable(),
         ])->filters([
             SelectFilter::make('client_id')->label(self::t('client'))->searchable()
-                ->options(fn (): array => self::clientOptions()),
+                ->options(fn (): array => self::clientFilterOptions()),
             SelectFilter::make('template_id')->label(self::t('template'))
                 ->options(fn (): array => self::templateOptions(includeArchived: true)),
             SelectFilter::make('assigned_user_id')->label(self::t('staff'))->searchable()
+                ->visible(fn (): bool => self::canManage())
                 ->options(fn (): array => self::staffOptions()),
             SelectFilter::make('status')->label(self::t('status'))
                 ->options(ServiceTemplateResource::enumOptions(ServiceStatus::class)),
@@ -186,6 +187,22 @@ final class ClientServiceResource extends Resource
     public static function clientOptions(): array
     {
         return Client::query()->whereNull('archived_at')->where('code', '!=', Client::INTERNAL_CODE)
+            ->orderBy('name')->limit(self::OPTION_LIMIT)->pluck('name', 'id')
+            ->mapWithKeys(fn (mixed $name, int|string $id): array => [(string) $id => (string) $name])->all();
+    }
+
+    /**
+     * Managers filter by any client; other staff only by clients of services they work on.
+     *
+     * @return array<string, string>
+     */
+    public static function clientFilterOptions(): array
+    {
+        if (self::canManage()) {
+            return self::clientOptions();
+        }
+
+        return Client::query()->whereIn('id', self::getEloquentQuery()->reorder()->select('client_id'))
             ->orderBy('name')->limit(self::OPTION_LIMIT)->pluck('name', 'id')
             ->mapWithKeys(fn (mixed $name, int|string $id): array => [(string) $id => (string) $name])->all();
     }

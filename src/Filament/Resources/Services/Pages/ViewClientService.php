@@ -58,7 +58,7 @@ final class ViewClientService extends ViewRecord
                     filled($data['reviewer_user_id'] ?? null) ? (int) $data['reviewer_user_id'] : null,
                 ))),
             Action::make('addStage')->label($t('add_stage'))
-                ->visible(fn (): bool => $this->cycleIs(CycleStatus::Open))
+                ->visible(fn (): bool => ClientServiceResource::canManage() && $this->cycleIs(CycleStatus::Open))
                 ->fillForm(fn (): array => ['after_position' => (string) array_key_last($this->stagePositions())])
                 ->schema([
                     TextInput::make('name')->label($t('stage_name'))->required()->maxLength(255),
@@ -72,7 +72,7 @@ final class ViewClientService extends ViewRecord
                     (int) $data['after_position'],
                 ))),
             Action::make('changeDueDate')->label($t('change_due_date'))
-                ->visible(fn (): bool => $this->cycleIs(CycleStatus::Open))
+                ->visible(fn (): bool => ClientServiceResource::canManage() && $this->cycleIs(CycleStatus::Open))
                 ->fillForm(fn (): array => ['date' => $this->cycle()?->getAttribute('due_date')?->toDateString()])
                 ->schema([DatePicker::make('date')->label($t('due_date'))->required(), $reason()])
                 ->action(fn (array $data, Action $action) => $this->runServiceAction($action, fn () => app(StageService::class)->changeDueDate(
@@ -148,7 +148,7 @@ final class ViewClientService extends ViewRecord
 
     private function cycleIs(CycleStatus $status): bool
     {
-        return $this->cycle()?->getAttribute('status') === $status && ClientServiceResource::canView($this->service());
+        return $this->cycle()?->getAttribute('status') === $status;
     }
 
     private function cycleId(): int

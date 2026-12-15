@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -201,13 +202,18 @@ it('hides the change log and admin actions from staff who only work on the servi
             ->assertDontSee((string) __('timesheet::services.client_services.change_log'))
             ->assertActionHidden('discontinue')
             ->assertActionHidden('reassign')
-            ->assertActionVisible('changeDueDate');
+            ->assertActionHidden('changeDueDate')
+            ->assertActionHidden('addStage');
 
         $this->actingAs($manager);
         Livewire::test(ViewClientService::class, ['record' => $cycle->client_service_id])
             ->assertOk()
             ->assertSee((string) __('timesheet::services.client_services.change_log'))
-            ->assertActionVisible('discontinue');
+            ->assertActionVisible('discontinue')
+            ->assertActionVisible('addStage')
+            ->callAction('changeDueDate', data: ['date' => '2026-11-04', 'reason' => 'Extension granted'])
+            ->assertHasNoActionErrors();
+        expect($cycle->fresh()->due_date->toDateString())->toBe('2026-11-04');
     });
 });
 
@@ -231,6 +237,47 @@ it('lists services for managers with filters and deletes a service without activ
             ->callAction('delete')
             ->assertRedirect(ClientServiceResource::getUrl('index'));
         expect(ClientService::query()->find($active->getKey()))->toBeNull();
+    });
+});
+
+it('limits staff to their own services in the list, filters and by URL', function (): void {
+    withServicePanel(function ($manager, $staff): void {
+        $own = ClientService::factory()->create(['name' => 'Own service', 'assigned_user_id' => $staff->getKey()]);
+        $other = ClientService::factory()->create(['name' => 'Other service', 'assigned_user_id' => $manager->getKey()]);
+
+        $this->actingAs($staff);
+        Livewire::test(ListClientServices::class)->assertOk()
+            ->assertCanSeeTableRecords([$own])->assertCanNotSeeTableRecords([$other])
+            ->assertTableFilterHidden('assigned_user_id');
+        expect(array_keys(ClientServiceResource::clientFilterOptions()))->toBe([$own->client_id]);
+
+        Livewire::test(ViewClientService::class, ['record' => $other->getKey()])->assertNotFound();
+
+        $this->actingAs($manager);
+        expect(ClientServiceResource::clientFilterOptions())->toHaveKeys([$own->client_id, $other->client_id]);
+    });
+});
+
+it('keeps typed planned dates on rows without offsets when recalculating', function (): void {
+    withServicePanel(function ($manager, $staff): void {
+        $this->actingAs($manager);
+        $client = Client::factory()->create();
+
+        $component = Livewire::test(CreateClientService::class)
+            ->fillForm([
+                'client' => (string) $client->getKey(), 'template_id' => 'custom', 'name' => 'Audit support',
+                'start_date' => '2026-04-01', 'frequency' => 'quarterly', 'due_date' => '2026-07-28',
+                'assigned_user_id' => $staff->getKey(),
+            ])
+            ->goToWizardStep(4)->assertHasNoFormErrors()
+            ->fillForm(['stages' => [
+                'a' => ['name' => 'Fieldwork', 'planned_date' => '2026-07-10', 'is_filing' => false, 'awaits_client' => null, 'offset_days' => null],
+                'b' => ['name' => 'Report', 'planned_date' => '2026-07-20', 'is_filing' => true, 'awaits_client' => null, 'offset_days' => -3],
+            ]])
+            ->callAction(TestAction::make('recalculate')->schemaComponent());
+
+        $stages = array_values($component->get('data.stages'));
+        expect(array_column($stages, 'planned_date'))->toBe(['2026-07-10', '2026-07-25']);
     });
 });
 

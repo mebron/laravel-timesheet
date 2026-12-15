@@ -118,9 +118,10 @@ final readonly class StageService
         }, 3);
     }
 
+    /** Setting dates is an admin task; staff only record progress through `update()`. */
     public function changePlannedDate(Authenticatable $actor, int $stageId, CarbonImmutable $date, string $reason): void
     {
-        $this->authorizeStage($actor, $stageId);
+        $this->access->authorizeManage($actor);
         $reason = $this->requireReason($reason);
         $this->rateLimiter->consume($actor);
 
@@ -147,8 +148,7 @@ final readonly class StageService
      */
     public function changeDueDate(Authenticatable $actor, int $cycleId, CarbonImmutable $date, string $reason): void
     {
-        $cycle = ServiceCycle::query()->findOrFail($cycleId);
-        $this->access->authorizeWork($actor, $cycle->service()->firstOrFail());
+        $this->access->authorizeManage($actor);
         $reason = $this->requireReason($reason);
         $this->rateLimiter->consume($actor);
 
@@ -175,8 +175,7 @@ final readonly class StageService
 
     public function addStage(Authenticatable $actor, int $cycleId, string $name, ?CarbonImmutable $planned, int $afterPosition): CycleStage
     {
-        $cycle = ServiceCycle::query()->findOrFail($cycleId);
-        $this->access->authorizeWork($actor, $cycle->service()->firstOrFail());
+        $this->access->authorizeManage($actor);
         $this->rateLimiter->consume($actor);
 
         $name = trim($name);

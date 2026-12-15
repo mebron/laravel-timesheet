@@ -266,7 +266,7 @@ final class CreateClientService extends CreateRecord
 
     /**
      * Shapes the wizard state for `OnboardingData::fromArray`. Stages come from the rows as entered,
-     * from the rows with planned dates cleared ('offsets'), or are left to the template ('template').
+     * from the rows with planned dates cleared where an offset can replace them ('offsets'), or are left to the template ('template').
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -307,7 +307,8 @@ final class CreateClientService extends CreateRecord
         if ($stages !== 'template') {
             $input['stages'] = array_values(array_map(fn (array $row): array => [
                 'name' => $row['name'] ?? null,
-                'planned_date' => $stages === 'offsets' || blank($row['planned_date'] ?? null) ? null : $row['planned_date'],
+                'planned_date' => blank($row['planned_date'] ?? null) || ($stages === 'offsets' && is_numeric($row['offset_days'] ?? null))
+                    ? null : $row['planned_date'],
                 'offset_days' => is_numeric($row['offset_days'] ?? null) ? (int) $row['offset_days'] : null,
                 'is_filing' => (bool) ($row['is_filing'] ?? false),
                 'awaits_client' => filled($row['awaits_client'] ?? null) ? $row['awaits_client'] : null,
