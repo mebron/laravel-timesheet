@@ -6,7 +6,9 @@ namespace Mebron\Timesheet\Services\ClientServices\Reminders;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Mebron\Timesheet\Contracts\Services\ServiceUrls;
 use Mebron\Timesheet\Models\Services\ClientService;
+use Mebron\Timesheet\Models\Services\CycleStage;
 use Mebron\Timesheet\Models\Services\ServiceCycle;
 
 final readonly class Reminder
@@ -35,8 +37,24 @@ final readonly class Reminder
             array_values(array_filter($recipients, fn ($recipient): bool => $recipient instanceof Model)),
             self::translate("reminders.{$type->value}.title", $params),
             self::translate("reminders.{$type->value}.body", $params),
-            $url,
+            $url ?? self::workspaceUrl($type, $subject),
         );
+    }
+
+    /** Staff-facing reminders link to the cycle workspace when a panel provides one. */
+    private static function workspaceUrl(ReminderType $type, Model $subject): ?string
+    {
+        if (! in_array($type, [ReminderType::DueApproaching, ReminderType::DueMissed, ReminderType::StageStale, ReminderType::ClientInfoPending], true)) {
+            return null;
+        }
+
+        $cycleId = match (true) {
+            $subject instanceof ServiceCycle => $subject->getKey(),
+            $subject instanceof CycleStage => $subject->getAttribute('cycle_id'),
+            default => null,
+        };
+
+        return is_numeric($cycleId) ? app(ServiceUrls::class)->cycleWorkspace((int) $cycleId) : null;
     }
 
     /** Snooze key: "{type}:{subject_type}:{subject_id}". */

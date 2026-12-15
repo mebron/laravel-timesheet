@@ -17,6 +17,7 @@ use Mebron\Timesheet\Contracts\Clock;
 use Mebron\Timesheet\Contracts\Services\ClientDirectory;
 use Mebron\Timesheet\Contracts\Services\DeliverablePublisher;
 use Mebron\Timesheet\Contracts\Services\DocumentStore;
+use Mebron\Timesheet\Contracts\Services\ServiceUrls;
 use Mebron\Timesheet\Events\Services\ClosureRequested;
 use Mebron\Timesheet\Events\Services\DeliverablePublished;
 use Mebron\Timesheet\Events\Services\DocumentsRequested;
@@ -28,6 +29,7 @@ use Mebron\Timesheet\Policies\TimeEntryPolicy;
 use Mebron\Timesheet\Services\ClientServices\Defaults\LocalDeliverablePublisher;
 use Mebron\Timesheet\Services\ClientServices\Defaults\LocalDocumentStore;
 use Mebron\Timesheet\Services\ClientServices\Defaults\NullClientDirectory;
+use Mebron\Timesheet\Services\ClientServices\Defaults\NullServiceUrls;
 use Mebron\Timesheet\Support\SystemClock;
 
 final class TimesheetServiceProvider extends ServiceProvider
@@ -36,6 +38,9 @@ final class TimesheetServiceProvider extends ServiceProvider
     {
         $this->replaceConfigRecursivelyFrom(__DIR__.'/../config/timesheet.php', 'timesheet');
         $this->app->singleton(Clock::class, SystemClock::class);
+
+        // bindIf: the Filament plugin may already have bound a panel-aware resolver.
+        $this->app->bindIf(ServiceUrls::class, NullServiceUrls::class);
 
         foreach ([
             'client_directory' => [ClientDirectory::class, NullClientDirectory::class],

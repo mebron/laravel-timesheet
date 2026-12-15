@@ -203,7 +203,8 @@ it('stores database notifications with the module marker and subject', function 
             'type' => 'due_approaching',
             'subject_type' => 'ServiceCycle',
             'subject_id' => $ctx->cycle->getKey(),
-        ])->and($notification->data['title'])->toBeString()->not->toBe('');
+        ])->and($notification->data['title'])->toBeString()->not->toBe('')
+            ->and($notification->data['url'])->toBeNull();
     });
 });
 

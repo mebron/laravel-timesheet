@@ -9,8 +9,11 @@ use Filament\Panel;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
 use InvalidArgumentException;
+use Mebron\Timesheet\Contracts\Services\ServiceUrls;
 use Mebron\Timesheet\Filament\Pages\ReportsPage;
 use Mebron\Timesheet\Filament\Pages\ReviewPage;
+use Mebron\Timesheet\Filament\Pages\Services\CycleWorkspacePage;
+use Mebron\Timesheet\Filament\Pages\Services\MyWorkPage;
 use Mebron\Timesheet\Filament\Pages\SettingsPage;
 use Mebron\Timesheet\Filament\Pages\TimesheetPage;
 use Mebron\Timesheet\Filament\Resources\ClientResource;
@@ -18,6 +21,7 @@ use Mebron\Timesheet\Filament\Resources\ProjectResource;
 use Mebron\Timesheet\Filament\Resources\Services\ClientServiceResource;
 use Mebron\Timesheet\Filament\Resources\Services\ServiceTemplateResource;
 use Mebron\Timesheet\Filament\Resources\TaskResource;
+use Mebron\Timesheet\Filament\Support\FilamentServiceUrls;
 
 final class TimesheetPlugin implements Plugin
 {
@@ -44,6 +48,8 @@ final class TimesheetPlugin implements Plugin
         $panel->resources([ClientResource::class, ProjectResource::class, TaskResource::class]);
         if (config('timesheet.features.services')) {
             $panel->resources([ServiceTemplateResource::class, ClientServiceResource::class]);
+            $panel->pages([MyWorkPage::class, CycleWorkspacePage::class]);
+            app()->bind(ServiceUrls::class, FilamentServiceUrls::class);
         }
         FilamentAsset::register([
             Css::make('timesheet', __DIR__.'/../../resources/css/timesheet.css')->loadedOnRequest(),
