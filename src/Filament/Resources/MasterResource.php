@@ -269,13 +269,9 @@ abstract class MasterResource extends Resource
         $options = [];
         $fields = [$key, ...array_map($user->qualifyColumn(...), array_values($searchable))];
         foreach ($query->orderBy($key)->get($fields) as $member) {
-            $attributes = $member->getAttributes();
-            $label = $attributes['name'] ?? null;
-            if (! is_string($label) || trim($label) === '') {
-                $label = $attributes['email'] ?? null;
-            }
             $id = (int) $member->getKey();
-            $options[$id] = is_string($label) && trim($label) !== '' ? "{$label} (#{$id})" : "#{$id}";
+            $label = HostUser::label($member);
+            $options[$id] = $label === "#{$id}" ? $label : "{$label} (#{$id})";
         }
 
         return $options;

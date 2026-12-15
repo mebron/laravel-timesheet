@@ -57,6 +57,20 @@ final readonly class HostUser
         return $model;
     }
 
+    public static function label(Model $user): string
+    {
+        $attributes = $user->getAttributes();
+
+        foreach (['name', 'email'] as $column) {
+            $value = $attributes[$column] ?? null;
+            if (is_string($value) && trim($value) !== '') {
+                return $value;
+            }
+        }
+
+        return '#'.$user->getKey();
+    }
+
     /**
      * @return array{table: string, key: string, type: string, unsigned: bool}
      */
