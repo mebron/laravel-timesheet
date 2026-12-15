@@ -233,7 +233,7 @@ it('guards reassignment inputs', function (): void {
     withLifecycleFixture(function ($manager, $staff, $reviewer, $other, $service): void {
         $lifecycle = app(LifecycleService::class);
 
-        expect(fn () => $lifecycle->reassign($manager, (int) $service->getKey(), (int) $staff->getKey(), null))
+        expect(fn () => $lifecycle->reassign($manager, (int) $service->getKey(), (int) $staff->getKey(), (int) $reviewer->getKey()))
             ->toThrow(DomainException::class, 'same_assignee')
             ->and(fn () => $lifecycle->reassign($manager, (int) $service->getKey(), (int) $other->getKey(), (int) $other->getKey()))
             ->toThrow(ValidationException::class)
@@ -241,6 +241,25 @@ it('guards reassignment inputs', function (): void {
             ->toThrow(ValidationException::class)
             ->and(fn () => $lifecycle->reassign($staff, (int) $service->getKey(), (int) $other->getKey(), null))
             ->toThrow(AuthorizationException::class);
+    });
+});
+
+it('changes only the reviewer when the assignee is unchanged', function (): void {
+    withLifecycleFixture(function ($manager, $staff, $reviewer, $other, $service, $cycle, $filing, $project): void {
+        Event::fake([ServiceAssigned::class]);
+
+        app(LifecycleService::class)->reassign($manager, (int) $service->getKey(), (int) $staff->getKey(), (int) $other->getKey());
+
+        $service->refresh();
+        expect((string) $service->getAttribute('assigned_user_id'))->toBe((string) $staff->getKey())
+            ->and((string) $service->getAttribute('reviewer_user_id'))->toBe((string) $other->getKey())
+            ->and($project->users()->whereKey($other->getKey())->exists())->toBeTrue()
+            ->and($project->users()->whereKey($reviewer->getKey())->exists())->toBeFalse()
+            ->and(AuditEvent::query()->where('subject_type', 'ClientService')->where('event', 'reassigned')->count())->toBe(1);
+        Event::assertNotDispatched(ServiceAssigned::class);
+
+        app(LifecycleService::class)->reassign($manager, (int) $service->getKey(), (int) $staff->getKey(), null);
+        expect($service->refresh()->getAttribute('reviewer_user_id'))->toBeNull();
     });
 });
 

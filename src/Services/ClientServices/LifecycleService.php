@@ -137,7 +137,9 @@ final readonly class LifecycleService
             $previousAssignee = $service->getAttribute('assigned_user_id');
             $previousReviewer = $service->getAttribute('reviewer_user_id');
 
-            if ((string) $previousAssignee === (string) $assigneeId) {
+            $assigneeChanged = (string) $previousAssignee !== (string) $assigneeId;
+
+            if (! $assigneeChanged && (string) $previousReviewer === (string) $reviewerId) {
                 throw new DomainException('same_assignee');
             }
 
@@ -169,7 +171,9 @@ final readonly class LifecycleService
                 'reviewer_user_id' => $reviewerId,
             ]);
 
-            event(new ServiceAssigned($serviceId, $assigneeId));
+            if ($assigneeChanged) {
+                event(new ServiceAssigned($serviceId, $assigneeId));
+            }
         }, 3);
     }
 

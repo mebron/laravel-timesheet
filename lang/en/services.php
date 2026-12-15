@@ -195,7 +195,7 @@ return [
         'duplicate_service' => 'This client already has this service for the same period.',
         'closure_requirements' => 'Closure needs the filing stage completed and a deliverable uploaded.',
         'service_has_activity' => 'This service has recorded activity and cannot be deleted. Discontinue it instead.',
-        'same_assignee' => 'The service is already assigned to this staff member.',
+        'same_assignee' => 'The service already has this assignee and reviewer.',
         'cycle_not_open' => 'This cycle is not open.',
         'cycle_not_closure_requested' => 'Closure has not been requested for this cycle.',
         'service_not_active' => 'This service is no longer active.',
