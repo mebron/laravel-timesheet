@@ -423,3 +423,26 @@ it('keeps reminding staff about a delayed stage awaiting client information', fu
         expect(remindedTypes($ctx->staff))->toBe(['client_info_pending']);
     });
 });
+
+it('reminds the client about staggered document requests at most once per interval', function (): void {
+    withReminderFixture('2026-07-15', function (ReminderContext $ctx): void {
+        foreach (['2026-07-15' => 'pan', '2026-07-16' => 'gst', '2026-07-17' => 'pan'] as $day => $type) {
+            $ctx->at($day);
+            app(CycleContentService::class)->requestDocuments($ctx->staff, (int) $ctx->cycle->getKey(), [
+                ['document_type' => $type, 'label' => 'Requested on '.$day],
+            ]);
+        }
+
+        $sentOn = [];
+        foreach (['2026-07-18', '2026-07-19', '2026-07-20', '2026-07-21', '2026-07-22', '2026-07-23'] as $day) {
+            Notification::fake();
+            $ctx->at($day);
+            runReminders();
+            if (in_array('client_documents_requested', remindedTypes($ctx->contact), true)) {
+                $sentOn[] = $day;
+            }
+        }
+
+        expect($sentOn)->toBe(['2026-07-20', '2026-07-23']);
+    });
+});
