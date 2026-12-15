@@ -20,6 +20,7 @@ use Mebron\Timesheet\Enums\Services\ServiceReport;
 use Mebron\Timesheet\Enums\Services\StageStatus;
 use Mebron\Timesheet\Models\Client;
 use Mebron\Timesheet\Models\Services\ClientService;
+use Mebron\Timesheet\Models\Services\CycleStage;
 use Mebron\Timesheet\Models\Services\ServiceCycle;
 use Mebron\Timesheet\Support\HostUser;
 use Mebron\Timesheet\Support\Services\OrgToday;
@@ -48,8 +49,7 @@ final readonly class ServiceReportService
 
         $awaiting = $open()->where(fn (Builder $query) => $query
             ->whereHas('documentRequests', fn (Builder $requests) => $requests->where('status', DocumentRequestStatus::Requested->value))
-            ->orWhereHas('stages', fn (Builder $stages) => $stages
-                ->whereNotNull('awaits_client')->where('status', StageStatus::InProgress->value)))->count();
+            ->orWhereHas('stages', fn (Builder $stages) => CycleStage::whereWaitingOnClient($stages)))->count();
 
         $counts = ServiceCycle::query()
             ->join('timesheet_client_services', 'timesheet_client_services.id', '=', 'timesheet_service_cycles.client_service_id')

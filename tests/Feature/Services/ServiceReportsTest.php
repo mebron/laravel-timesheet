@@ -114,6 +114,20 @@ it('computes dashboard counts', function (): void {
     });
 });
 
+it('counts a delayed stage awaiting the client but not a finished one', function (): void {
+    withReportsFixture(function ($fixture, $reporter, $staff): void {
+        $service = reportService($staff);
+        $delayed = reportCycle($service, '2026-10-01');
+        CycleStage::factory()->create(['cycle_id' => $delayed->getKey(), 'awaits_client' => AwaitsClient::Information, 'status' => StageStatus::Delayed]);
+        $finished = reportCycle($service, '2026-10-01');
+        CycleStage::factory()->create(['cycle_id' => $finished->getKey(), 'awaits_client' => AwaitsClient::Information, 'status' => StageStatus::Delayed, 'actual_date' => '2026-07-14']);
+
+        $dashboard = app(ServiceReportService::class)->dashboard($reporter, CarbonImmutable::parse('2026-07-15', 'UTC'));
+
+        expect($dashboard['awaiting_client'])->toBe(1);
+    });
+});
+
 it('counts a cycle due in five days', function (): void {
     withReportsFixture(function ($fixture, $reporter, $staff): void {
         $service = reportService($staff);

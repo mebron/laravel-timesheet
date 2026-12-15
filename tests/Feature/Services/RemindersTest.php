@@ -410,3 +410,16 @@ it('skips client reminders when the client has no contact', function (): void {
         expect(DatabaseNotification::query()->count())->toBe(0);
     });
 });
+
+it('keeps reminding staff about a delayed stage awaiting client information', function (): void {
+    withReminderFixture('2026-07-15', function (ReminderContext $ctx): void {
+        CycleStage::factory()->create([
+            'cycle_id' => $ctx->cycle->getKey(), 'awaits_client' => AwaitsClient::Information, 'status' => StageStatus::Delayed,
+            'planned_date' => '2026-07-10', 'original_planned_date' => '2026-07-10', 'updated_at' => '2026-07-12 09:00:00',
+        ]);
+
+        Notification::fake();
+        runReminders();
+        expect(remindedTypes($ctx->staff))->toBe(['client_info_pending']);
+    });
+});

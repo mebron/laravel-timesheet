@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mebron\Timesheet\Models\Services;
 
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,6 +43,22 @@ final class CycleStage extends Model
             'delay_reason' => DelayReason::class,
             'last_reminded_at' => UtcDateTime::class,
         ];
+    }
+
+    /**
+     * Stages still waiting on the client: started (in progress, or delayed once the plan passed) and not finished.
+     * Shared by the client-info reminder and the dashboard so the two cannot drift apart.
+     *
+     * @template TBuilder of Builder<self>
+     *
+     * @param  TBuilder  $stages
+     * @return TBuilder
+     */
+    public static function whereWaitingOnClient(Builder $stages): Builder
+    {
+        return $stages->whereNotNull('awaits_client')
+            ->whereIn('status', [StageStatus::InProgress->value, StageStatus::Delayed->value])
+            ->whereNull('actual_date');
     }
 
     /** @return BelongsTo<ServiceCycle, $this> */

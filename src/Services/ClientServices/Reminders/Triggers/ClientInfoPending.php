@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Mebron\Timesheet\Enums\Services\AwaitsClient;
 use Mebron\Timesheet\Enums\Services\CycleStatus;
 use Mebron\Timesheet\Enums\Services\DocumentRequestStatus;
-use Mebron\Timesheet\Enums\Services\StageStatus;
 use Mebron\Timesheet\Models\Services\CycleStage;
 use Mebron\Timesheet\Models\Services\DocumentRequest;
 use Mebron\Timesheet\Models\Services\ServiceCycle;
@@ -19,7 +18,7 @@ use Mebron\Timesheet\Services\ClientServices\Reminders\ReminderTrigger;
 use Mebron\Timesheet\Services\ClientServices\Reminders\ReminderType;
 
 /**
- * Open cycle waiting on the client (an open document request or an in-progress information stage),
+ * Open cycle waiting on the client (an open document request or a started, unfinished information stage),
  * every N days counted from the oldest open request → assigned staff.
  */
 final readonly class ClientInfoPending implements ReminderTrigger
@@ -79,7 +78,6 @@ final readonly class ClientInfoPending implements ReminderTrigger
      */
     private function informationStages(Builder $stages): Builder
     {
-        return $stages->where('awaits_client', AwaitsClient::Information->value)
-            ->where('status', StageStatus::InProgress->value);
+        return CycleStage::whereWaitingOnClient($stages->where('awaits_client', AwaitsClient::Information->value));
     }
 }
