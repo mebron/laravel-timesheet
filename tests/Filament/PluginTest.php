@@ -7,6 +7,7 @@ use Mebron\Timesheet\Filament\Pages\ReportsPage;
 use Mebron\Timesheet\Filament\Pages\ReviewPage;
 use Mebron\Timesheet\Filament\Pages\Services\CycleWorkspacePage;
 use Mebron\Timesheet\Filament\Pages\Services\MyWorkPage;
+use Mebron\Timesheet\Filament\Pages\Services\ServiceReportsPage;
 use Mebron\Timesheet\Filament\Pages\SettingsPage;
 use Mebron\Timesheet\Filament\Pages\TimesheetPage;
 use Mebron\Timesheet\Filament\TimesheetPlugin;
@@ -21,7 +22,7 @@ it('registers translated timesheet navigation once and only for the configured p
     $other = Panel::make()->id('another');
     $other->plugin(new TimesheetPlugin);
 
-    expect($panel->getPages())->toBe([TimesheetPage::class, ReviewPage::class, ReportsPage::class, SettingsPage::class, MyWorkPage::class, CycleWorkspacePage::class])
+    expect($panel->getPages())->toBe([TimesheetPage::class, ReviewPage::class, ReportsPage::class, SettingsPage::class, MyWorkPage::class, CycleWorkspacePage::class, ServiceReportsPage::class])
         ->and($other->getPages())->toBe([])
         ->and(TimesheetPage::getNavigationLabel())->toBe('Timesheet')
         ->and(TimesheetPage::getNavigationGroup())->toBe('Time tracking')

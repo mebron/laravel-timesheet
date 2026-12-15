@@ -14,6 +14,7 @@ use Mebron\Timesheet\Filament\Pages\ReportsPage;
 use Mebron\Timesheet\Filament\Pages\ReviewPage;
 use Mebron\Timesheet\Filament\Pages\Services\CycleWorkspacePage;
 use Mebron\Timesheet\Filament\Pages\Services\MyWorkPage;
+use Mebron\Timesheet\Filament\Pages\Services\ServiceReportsPage;
 use Mebron\Timesheet\Filament\Pages\SettingsPage;
 use Mebron\Timesheet\Filament\Pages\TimesheetPage;
 use Mebron\Timesheet\Filament\Resources\ClientResource;
@@ -48,7 +49,7 @@ final class TimesheetPlugin implements Plugin
         $panel->resources([ClientResource::class, ProjectResource::class, TaskResource::class]);
         if (config('timesheet.features.services')) {
             $panel->resources([ServiceTemplateResource::class, ClientServiceResource::class]);
-            $panel->pages([MyWorkPage::class, CycleWorkspacePage::class]);
+            $panel->pages([MyWorkPage::class, CycleWorkspacePage::class, ServiceReportsPage::class]);
             app()->bind(ServiceUrls::class, FilamentServiceUrls::class);
         }
         FilamentAsset::register([
