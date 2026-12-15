@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Mebron\Timesheet\Enums\Services\CycleStatus;
 use Mebron\Timesheet\Enums\Services\Frequency;
@@ -69,6 +70,8 @@ $servicesSchemaScenario = function (): void {
         $client = $service->client;
         expect($client->contact())->toBeNull();
         $client->forceFill(['host_key' => (string) $assignee->getKey()])->save();
+        expect($client->contact())->toBeNull();
+        DB::table('timesheet_client_contacts')->insert(['client_id' => $client->getKey(), 'user_id' => $assignee->getKey()]);
         expect($client->contact()?->getKey())->toBe($assignee->getKey());
 
         expect(fn () => ServiceCycle::factory()->for($service, 'service')->create([

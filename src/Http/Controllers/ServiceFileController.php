@@ -6,9 +6,9 @@ namespace Mebron\Timesheet\Http\Controllers;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Mebron\Timesheet\Enums\Capability;
+use Mebron\Timesheet\Models\Client;
 use Mebron\Timesheet\Models\Services\ClientDocument;
 use Mebron\Timesheet\Models\Services\ClientService;
 use Mebron\Timesheet\Services\ClientServices\Defaults\LocalDeliverablePublisher;
@@ -56,7 +56,7 @@ final readonly class ServiceFileController
         }
 
         return $clientVisible
-            && DB::table('timesheet_client_contacts')->where('client_id', $clientId)->where('user_id', $key)->exists();
+            && Client::query()->find($clientId)?->contact()?->getAuthIdentifier() === $key;
     }
 
     private function file(string $disk, string $path): Response

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Mebron\Timesheet\Casts\UtcDateTime;
 use Mebron\Timesheet\Database\Factories\ClientFactory;
 use Mebron\Timesheet\Enums\ClientType;
@@ -75,17 +76,16 @@ final class Client extends Model
         return $this->hasMany(ClientService::class);
     }
 
-    /** The host user this client maps to through host_key, or null when unmapped or missing. */
+    /** The host user registered as this client's portal contact, or null when there is none. */
     public function contact(): ?Authenticatable
     {
-        $hostKey = $this->getAttribute('host_key');
+        $userId = DB::table('timesheet_client_contacts')->where('client_id', $this->getKey())->value('user_id');
 
-        if (! is_string($hostKey)) {
+        if ($userId === null) {
             return null;
         }
 
-        $model = app(HostUser::class)->model();
-        $found = $model->newQuery()->find($hostKey);
+        $found = app(HostUser::class)->model()->newQuery()->find($userId);
 
         return $found instanceof Authenticatable ? $found : null;
     }
