@@ -18,6 +18,7 @@ use Mebron\Timesheet\Enums\Services\FieldType;
 use Mebron\Timesheet\Enums\Services\ServiceStatus;
 use Mebron\Timesheet\Events\Services\ServiceAssigned;
 use Mebron\Timesheet\Models\Client;
+use Mebron\Timesheet\Models\Project;
 use Mebron\Timesheet\Models\Services\ClientService;
 use Mebron\Timesheet\Models\Services\ServiceTemplate;
 use Mebron\Timesheet\Models\Services\TemplateField;
@@ -108,7 +109,12 @@ final readonly class OnboardingService
                 'status' => ServiceStatus::Active,
             ])->save();
 
-            $project->forceFill(['code' => 'SVC-'.$service->getKey()])->save();
+            $code = 'SVC-'.$service->getKey();
+            if (Project::query()->where('client_id', $client->getKey())->where('code', $code)->exists()) {
+                throw new DomainException('service_project_code_taken');
+            }
+
+            $project->forceFill(['code' => $code])->save();
             $this->audit->record($actor, $service, 'created', metadata: [
                 'project_id' => $project->getKey(),
                 'assigned_user_id' => $data->assignedUserId,

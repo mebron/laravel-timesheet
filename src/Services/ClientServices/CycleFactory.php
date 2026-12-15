@@ -122,6 +122,7 @@ final readonly class CycleFactory
         }, 3);
     }
 
+    /** A request is a renewal when the client has the document on file but it is not valid at the due date. */
     private function requestDocuments(ClientService $service, ServiceCycle $cycle, CarbonImmutable $due): void
     {
         $template = $service->template;
@@ -132,8 +133,14 @@ final readonly class CycleFactory
 
         $client = $service->client()->firstOrFail();
         $valid = [];
+        $onFile = [];
         foreach ($this->documents->forClient($client) as $document) {
-            if ($document->type !== self::OTHER_DOCUMENT_TYPE && $document->isValidOn($due)) {
+            if ($document->type === self::OTHER_DOCUMENT_TYPE) {
+                continue;
+            }
+
+            $onFile[$document->type] = true;
+            if ($document->isValidOn($due)) {
                 $valid[$document->type] = true;
             }
         }
@@ -150,6 +157,7 @@ final readonly class CycleFactory
                 'cycle_id' => $cycle->getKey(),
                 'document_type' => $type,
                 'label' => $document->getAttribute('label'),
+                'is_renewal' => isset($onFile[$type]),
                 'status' => DocumentRequestStatus::Requested,
                 'requested_at' => $now,
             ])->save();

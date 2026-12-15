@@ -23,6 +23,7 @@ final class DocumentRequest extends Model
             'created_at' => UtcDateTime::class,
             'updated_at' => UtcDateTime::class,
             'status' => DocumentRequestStatus::class,
+            'is_renewal' => 'boolean',
             'requested_at' => UtcDateTime::class,
             'received_at' => UtcDateTime::class,
             'last_reminded_at' => UtcDateTime::class,

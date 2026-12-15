@@ -281,6 +281,7 @@ it('does not request documents already valid on file at the due date', function 
 
         expect($requests->pluck('document_type')->all())->toBe(['vat_certificate'])
             ->and($requests->first()->getAttribute('label'))->toBe('VAT certificate')
+            ->and($requests->first()->getAttribute('is_renewal'))->toBeTrue()
             ->and($requests->first()->getAttribute('requested_at')->toDateTimeString())->toBe('2026-05-10 09:00:00')
             ->and((int) $requests->first()->getAttribute('cycle_id'))->toBe((int) $service->cycles()->sole()->getKey());
     }, [
@@ -451,5 +452,29 @@ it('creates a later cycle for a custom service from the previous cycle', functio
         expect($cycle->getAttribute('due_date')->toDateString())->toBe('2026-07-05')
             ->and($cycle->stages->pluck('name')->all())->toBe(['Prepare', 'Paid'])
             ->and($cycle->stages->first()->getAttribute('planned_date')->toDateString())->toBe('2026-07-02');
+    });
+});
+
+it('flags a request as new when the client has no such document on file', function (): void {
+    withOnboardingFixture(function ($manager, $staff, $reviewer, $template, $client): void {
+        app(OnboardingService::class)->create($manager, OnboardingData::fromArray(onboardingInput($template, $client, $staff)));
+        $requests = DocumentRequest::query()->orderBy('document_type')->get();
+
+        expect($requests->pluck('document_type')->all())->toBe(['trade_licence', 'vat_certificate'])
+            ->and($requests->firstWhere('document_type', 'trade_licence')->getAttribute('is_renewal'))->toBeFalse()
+            ->and($requests->firstWhere('document_type', 'vat_certificate')->getAttribute('is_renewal'))->toBeTrue();
+    }, [
+        new ClientDocumentData('d1', 'vat_certificate', 'VAT certificate', CarbonImmutable::parse('2026-01-31'), null),
+    ]);
+});
+
+it('rejects onboarding when the client already has a project with the service code', function (): void {
+    withOnboardingFixture(function ($manager, $staff, $reviewer, $template, $client): void {
+        Project::factory()->for($client)->create(['code' => 'SVC-1']);
+
+        expect(fn () => app(OnboardingService::class)->create($manager, OnboardingData::fromArray(onboardingInput($template, $client, $staff))))
+            ->toThrow(DomainException::class, 'service_project_code_taken')
+            ->and(ClientService::query()->exists())->toBeFalse()
+            ->and(Project::query()->where('client_id', $client->getKey())->count())->toBe(1);
     });
 });

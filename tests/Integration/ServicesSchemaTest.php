@@ -43,7 +43,8 @@ $servicesSchemaScenario = function (): void {
         foreach (SERVICE_TABLES as $table) {
             expect(Schema::hasTable($table))->toBeTrue($table);
         }
-        expect(Schema::hasColumn('timesheet_clients', 'host_key'))->toBeTrue();
+        expect(Schema::hasColumn('timesheet_clients', 'host_key'))->toBeTrue()
+            ->and(Schema::hasColumn('timesheet_document_requests', 'is_renewal'))->toBeTrue();
 
         $assignee = $fixture->employee();
         $template = ServiceTemplate::factory()->create(['frequency' => Frequency::Quarterly]);
