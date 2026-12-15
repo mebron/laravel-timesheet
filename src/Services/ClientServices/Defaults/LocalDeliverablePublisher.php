@@ -6,19 +6,14 @@ namespace Mebron\Timesheet\Services\ClientServices\Defaults;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
-use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\URL;
 use InvalidArgumentException;
 use Mebron\Timesheet\Contracts\Services\DeliverablePublisher;
 use Mebron\Timesheet\Models\Client;
+use Mebron\Timesheet\Models\Services\PublishedFile;
 
-/**
- * Stores files on the services disk. The returned reference is a self-contained,
- * encrypted (hence tamper-proof) token carrying the client, path, disk and
- * client visibility, so no extra table is needed.
- */
+/** Stores files on the services disk and records each as a row; the row id is the reference. */
 final readonly class LocalDeliverablePublisher implements DeliverablePublisher
 {
     public function __construct(private Repository $config) {}
@@ -33,14 +28,21 @@ final readonly class LocalDeliverablePublisher implements DeliverablePublisher
             throw new InvalidArgumentException('The deliverable could not be stored.');
         }
 
-        $payload = json_encode(['c' => $client->getKey(), 'p' => $path, 'd' => $disk, 'v' => $visibleToClient], JSON_THROW_ON_ERROR);
+        $published = new PublishedFile;
+        $published->forceFill([
+            'client_id' => $client->getKey(),
+            'disk' => $disk,
+            'path' => $path,
+            'label' => $label,
+            'visible_to_client' => $visibleToClient,
+        ])->save();
 
-        return rtrim(strtr(base64_encode(Crypt::encryptString($payload)), '+/', '-_'), '=');
+        return (string) $published->getKey();
     }
 
     public function url(string $reference): ?string
     {
-        if (self::resolve($reference) === null) {
+        if (! ctype_digit($reference) || ! PublishedFile::query()->whereKey((int) $reference)->exists()) {
             return null;
         }
 
@@ -49,28 +51,5 @@ final readonly class LocalDeliverablePublisher implements DeliverablePublisher
             now()->addMinutes(15),
             ['kind' => 'deliverable', 'id' => $reference],
         );
-    }
-
-    /** @return array{client_id: int, path: string, disk: string, visible: bool}|null */
-    public static function resolve(string $reference): ?array
-    {
-        $decoded = base64_decode(strtr($reference, '-_', '+/'), true);
-
-        if ($decoded === false) {
-            return null;
-        }
-
-        try {
-            $data = json_decode(Crypt::decryptString($decoded), true, flags: JSON_THROW_ON_ERROR);
-        } catch (DecryptException|\JsonException) {
-            return null;
-        }
-
-        if (! is_array($data) || ! is_int($data['c'] ?? null) || ! is_string($data['p'] ?? null)
-            || ! is_string($data['d'] ?? null) || ! is_bool($data['v'] ?? null)) {
-            return null;
-        }
-
-        return ['client_id' => $data['c'], 'path' => $data['p'], 'disk' => $data['d'], 'visible' => $data['v']];
     }
 }

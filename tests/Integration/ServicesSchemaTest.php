@@ -32,6 +32,7 @@ const SERVICE_TABLES = [
     'timesheet_client_documents',
     'timesheet_reminder_snoozes',
     'timesheet_reminder_log',
+    'timesheet_published_files',
 ];
 
 $servicesSchemaScenario = function (): void {

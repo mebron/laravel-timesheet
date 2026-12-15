@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -128,6 +129,12 @@ it('serves signed file urls only to permitted actors', function (): void {
         expect($publisher->url($hidden))->toContain('signature=')
             ->and($publisher->url('garbage'))->toBeNull();
 
+        expect(strlen($hidden))->toBeLessThanOrEqual(255)->and(strlen($shown))->toBeLessThanOrEqual(255);
+
+        $download = $this->actingAs($manager)->get($publisher->url($shown));
+        $download->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+        expect($download->headers->get('Content-Disposition'))->toStartWith('attachment');
+
         $this->actingAs($contact)->get($publisher->url($hidden))->assertForbidden();
         $this->actingAs($contact)->get($publisher->url($shown))->assertOk();
         $this->actingAs($manager)->get($publisher->url($hidden))->assertOk();
@@ -137,4 +144,20 @@ it('serves signed file urls only to permitted actors', function (): void {
     }
 });
 
-final class ContractsAltDirectory extends NullClientDirectory {}
+final class ContractsAltDirectory implements ClientDirectory
+{
+    public function search(string $term, int $limit = 50): array
+    {
+        return [];
+    }
+
+    public function resolve(string|int $hostKey, Authenticatable $actor): Client
+    {
+        throw new DomainException('alt');
+    }
+
+    public function all(): iterable
+    {
+        return [];
+    }
+}

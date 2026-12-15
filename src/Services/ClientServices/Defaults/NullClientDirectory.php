@@ -9,7 +9,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Mebron\Timesheet\Contracts\Services\ClientDirectory;
 use Mebron\Timesheet\Models\Client;
 
-class NullClientDirectory implements ClientDirectory
+final class NullClientDirectory implements ClientDirectory
 {
     public function search(string $term, int $limit = 50): array
     {

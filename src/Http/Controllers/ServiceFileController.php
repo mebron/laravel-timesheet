@@ -11,7 +11,7 @@ use Mebron\Timesheet\Enums\Capability;
 use Mebron\Timesheet\Models\Client;
 use Mebron\Timesheet\Models\Services\ClientDocument;
 use Mebron\Timesheet\Models\Services\ClientService;
-use Mebron\Timesheet\Services\ClientServices\Defaults\LocalDeliverablePublisher;
+use Mebron\Timesheet\Models\Services\PublishedFile;
 use Mebron\Timesheet\Services\TimesheetAccess;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -34,11 +34,11 @@ final readonly class ServiceFileController
             return $this->file((string) $document->getAttribute('disk'), (string) $document->getAttribute('path'));
         }
 
-        $file = LocalDeliverablePublisher::resolve($id);
-        abort_if($file === null, 404);
-        abort_unless($this->mayOpen($actor, $file['client_id'], clientVisible: $file['visible']), 403);
+        $published = ctype_digit($id) ? PublishedFile::query()->find((int) $id) : null;
+        abort_if($published === null, 404);
+        abort_unless($this->mayOpen($actor, (int) $published->getAttribute('client_id'), clientVisible: (bool) $published->getAttribute('visible_to_client')), 403);
 
-        return $this->file($file['disk'], $file['path']);
+        return $this->file((string) $published->getAttribute('disk'), (string) $published->getAttribute('path'));
     }
 
     private function mayOpen(Authenticatable $actor, int $clientId, bool $clientVisible): bool
@@ -64,6 +64,6 @@ final readonly class ServiceFileController
         $storage = Storage::disk($disk);
         abort_unless($storage->exists($path), 404);
 
-        return $storage->response($path);
+        return $storage->download($path, basename($path), ['X-Content-Type-Options' => 'nosniff']);
     }
 }
