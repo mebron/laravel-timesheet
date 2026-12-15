@@ -6,6 +6,7 @@ namespace Mebron\Timesheet\Listeners\Services;
 
 use Mebron\Timesheet\Contracts\Clock;
 use Mebron\Timesheet\Contracts\Services\DeliverablePublisher;
+use Mebron\Timesheet\Contracts\Services\ProvidesNotificationUrls;
 use Mebron\Timesheet\Enums\Services\DeliverableKind;
 use Mebron\Timesheet\Enums\Services\DocumentRequestStatus;
 use Mebron\Timesheet\Events\Services\ClosureRequested;
@@ -99,8 +100,16 @@ final readonly class SendImmediateReminders
         }
 
         $label = (string) $deliverable->getAttribute('label');
-        $url = $type === ReminderType::ClientFiled ? $this->publisher->url((string) $deliverable->getAttribute('host_reference')) : null;
+        $url = $type === ReminderType::ClientFiled ? $this->notificationUrl((string) $deliverable->getAttribute('host_reference')) : null;
 
         return Reminder::make($type, $deliverable, [$client->contact()], Reminder::cycleParams($cycle) + ['draft' => $label, 'deliverable' => $label], $url);
+    }
+
+    /** Notification links may be opened days later, so prefer the publisher's long-lived link when it offers one. */
+    private function notificationUrl(string $reference): ?string
+    {
+        return $this->publisher instanceof ProvidesNotificationUrls
+            ? $this->publisher->notificationUrl($reference)
+            : $this->publisher->url($reference);
     }
 }

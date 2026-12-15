@@ -42,6 +42,9 @@ return [
     'services' => [
         'storage_disk' => 'local',
         'snooze_max_days' => 2,
+        // Lifetime of signed file links put into notifications and emails (default 7 days), which clients
+        // may open days later. Links rendered in pages are generated per view and stay short-lived.
+        'notification_link_ttl_minutes' => 10080,
         'document_types' => [],
         'bindings' => [
             'client_directory' => null,

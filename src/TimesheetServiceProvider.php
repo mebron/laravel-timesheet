@@ -166,7 +166,11 @@ final class TimesheetServiceProvider extends ServiceProvider
 
     private function validServices(mixed $values): bool
     {
-        if (! is_array($values) || ! $this->exactKeys($values, ['storage_disk', 'snooze_max_days', 'document_types', 'bindings', 'reminders'])) {
+        if (! is_array($values) || ! $this->exactKeys($values, ['storage_disk', 'snooze_max_days', 'notification_link_ttl_minutes', 'document_types', 'bindings', 'reminders'])) {
+            return false;
+        }
+
+        if (! $this->isPositiveInt($values['notification_link_ttl_minutes'])) {
             return false;
         }
 

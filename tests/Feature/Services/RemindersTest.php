@@ -6,9 +6,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Uri;
 use Illuminate\Validation\ValidationException;
 use Mebron\Timesheet\Contracts\Clock;
 use Mebron\Timesheet\Contracts\Services\DeliverablePublisher;
@@ -28,6 +31,7 @@ use Mebron\Timesheet\Models\Services\ServiceCycle;
 use Mebron\Timesheet\Models\Services\ServiceTemplate;
 use Mebron\Timesheet\Notifications\Services\ServiceReminder;
 use Mebron\Timesheet\Services\ClientServices\CycleContentService;
+use Mebron\Timesheet\Services\ClientServices\Defaults\LocalDeliverablePublisher;
 use Mebron\Timesheet\Services\ClientServices\Reminders\ReminderType;
 use Mebron\Timesheet\Services\ClientServices\Reminders\SnoozeService;
 use Mebron\Timesheet\Tests\Fixtures\Models\HostEmployee;
@@ -444,5 +448,25 @@ it('reminds the client about staggered document requests at most once per interv
         }
 
         expect($sentOn)->toBe(['2026-07-20', '2026-07-23']);
+    });
+});
+
+it('puts a long-lived signed link into the filed notification and keeps in-page links short', function (): void {
+    withReminderFixture('2026-07-15', function (ReminderContext $ctx): void {
+        Storage::fake('local');
+        $this->travelTo(CarbonImmutable::parse('2026-07-15 09:00:00', 'UTC'));
+        app()->instance(DeliverablePublisher::class, app(LocalDeliverablePublisher::class));
+        $expires = fn (?string $url): int => (int) Arr::get(Uri::of((string) $url)->query()->all(), 'expires');
+
+        Notification::fake();
+        app(CycleContentService::class)->uploadFile($ctx->staff, (int) $ctx->cycle->getKey(), DeliverableKind::Deliverable, 'Filed return', UploadedFile::fake()->create('filed.pdf'));
+        $sent = Notification::sent($ctx->contact, ServiceReminder::class)->sole()->toArray($ctx->contact);
+        $reference = (string) CycleDeliverable::query()->sole()->getAttribute('host_reference');
+
+        expect($expires($sent['url']))->toBe(now()->addMinutes(10080)->getTimestamp())
+            ->and($expires(app(DeliverablePublisher::class)->url($reference)))->toBe(now()->addMinutes(15)->getTimestamp());
+
+        config()->set('timesheet.services.notification_link_ttl_minutes', 60);
+        expect($expires(app(LocalDeliverablePublisher::class)->notificationUrl($reference)))->toBe(now()->addMinutes(60)->getTimestamp());
     });
 });
