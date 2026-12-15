@@ -82,10 +82,7 @@ final readonly class CycleFactory
     {
         return DB::transaction(function () use ($service, $period, $dueDate, $stages): ServiceCycle {
             $previous = $service->cycles()->reorder('period_start', 'desc')->first();
-            $startDate = $service->getAttribute('start_date');
-            $fyEndMonth = $service->getAttribute('fy_end_month');
-            $due = $this->dueDate($service->getAttribute('due_rule'), $period, $startDate, $fyEndMonth, $dueDate)
-                ?? $this->dueFromPrevious($previous, $period)
+            $due = $dueDate?->startOfDay() ?? $this->defaultDueDate($service, $period, $previous)
                 ?? throw new DomainException('due_date_required');
             $stages ??= $this->defaultStages($service, $previous);
 
@@ -121,6 +118,15 @@ final readonly class CycleFactory
 
             return $cycle;
         }, 3);
+    }
+
+    /** The due date create() gives the period without an explicit one: the service's rule, else the previous cycle's offset. */
+    public function defaultDueDate(ClientService $service, Period $period, ?ServiceCycle $previous = null): ?CarbonImmutable
+    {
+        $previous ??= $service->cycles()->reorder('period_start', 'desc')->first();
+
+        return $this->dueDate($service->getAttribute('due_rule'), $period, $service->getAttribute('start_date'), $service->getAttribute('fy_end_month'))
+            ?? $this->dueFromPrevious($previous, $period);
     }
 
     /**

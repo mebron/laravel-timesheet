@@ -35,6 +35,7 @@ function monthlyService(RecordsFixture $fixture, array $attributes = []): Client
         'frequency' => Frequency::Monthly,
         'status' => ServiceStatus::Active,
         'due_rule' => ['anchor' => 'period_end', 'offset' => 10, 'unit' => 'days'],
+        'created_at' => '2026-01-01 08:00:00',
     ]);
     $cycle = ServiceCycle::factory()->create([
         'client_service_id' => $service->getKey(),

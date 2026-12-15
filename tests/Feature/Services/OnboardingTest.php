@@ -512,3 +512,27 @@ it('fires the documents requested event for checklist requests of a generated cy
         Event::assertDispatched(DocumentsRequested::class, fn (DocumentsRequested $e): bool => $e->cycleId === (int) $q3->getKey() && $e->requestIds === $ids);
     });
 });
+
+it('does not back-fill cycles that fell due before the service was onboarded', function (): void {
+    withOnboardingFixture(function ($manager, $staff, $reviewer, $template, $client): void {
+        $now = CarbonImmutable::parse('2026-12-15 09:00:00', 'UTC');
+        $this->travelTo($now);
+        app()->instance(Clock::class, new TestClock($now));
+        Gate::define('timesheet.services.work', fn ($actor) => $actor->is($staff));
+        $service = app(OnboardingService::class)->create($manager, OnboardingData::fromArray(onboardingInput($template, $client, $staff, [
+            'start_date' => '2024-12-01', 'frequency' => 'monthly',
+        ])));
+
+        $this->artisan('timesheet:services:daily')->assertExitCode(0);
+        $this->artisan('timesheet:services:daily')->assertExitCode(0);
+
+        $labels = $service->cycles()->pluck('period_label')->all();
+        expect($labels)->toBe(['Dec 2024', 'Nov 2026', 'Dec 2026']);
+
+        Notification::fake();
+        $this->artisan('timesheet:services:remind')->assertExitCode(0);
+        $missed = Notification::sent($staff, ServiceReminder::class)
+            ->filter(fn (ServiceReminder $n): bool => $n->toArray($staff)['type'] === 'due_missed')->count();
+        expect($missed)->toBe(1);
+    });
+});

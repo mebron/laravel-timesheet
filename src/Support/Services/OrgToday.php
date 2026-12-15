@@ -12,7 +12,13 @@ final class OrgToday
     /** The organisation's calendar day as a plain date, so it compares with stored dates. */
     public static function from(Clock $clock): CarbonImmutable
     {
-        $local = $clock->now()->setTimezone((string) config('timesheet.timezone'));
+        return self::of($clock->now());
+    }
+
+    /** The organisation's calendar day of an instant (e.g. a stored UTC timestamp), as a plain date. */
+    public static function of(CarbonImmutable $instant): CarbonImmutable
+    {
+        $local = $instant->setTimezone((string) config('timesheet.timezone'));
 
         return CarbonImmutable::parse($local->toDateString(), 'UTC')->startOfDay();
     }

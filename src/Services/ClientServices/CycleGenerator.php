@@ -10,6 +10,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Mebron\Timesheet\Enums\Services\Frequency;
 use Mebron\Timesheet\Enums\Services\ServiceStatus;
 use Mebron\Timesheet\Models\Services\ClientService;
+use Mebron\Timesheet\Support\Services\OrgToday;
 use Mebron\Timesheet\Support\Services\Period;
 use Mebron\Timesheet\Support\Services\PeriodCalculator;
 use Throwable;
@@ -65,9 +66,21 @@ final readonly class CycleGenerator
             (string) $latest->getAttribute('period_label'),
         );
 
+        // Periods that fell due before onboarding are assumed handled outside the system: no back-fill.
+        $createdAt = $service->getAttribute('created_at');
+        $onboardedOn = $createdAt instanceof CarbonImmutable ? OrgToday::of($createdAt)->toDateString() : null;
+
         while ($period !== null && ($next = $this->periods->next($frequency, $period)) !== null) {
             if ($next->start->greaterThan($today) || ($end !== null && $next->start->greaterThan($end))) {
                 break;
+            }
+
+            $due = $onboardedOn === null ? null : $this->cycles->defaultDueDate($service, $next);
+
+            if ($due !== null && $due->toDateString() < $onboardedOn) {
+                $period = $next;
+
+                continue;
             }
 
             try {
