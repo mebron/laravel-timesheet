@@ -15,6 +15,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Resources\Pages\CreateRecord\Concerns\HasWizard;
 use Filament\Schemas\Components\Actions;
@@ -129,12 +130,30 @@ final class CreateClientService extends CreateRecord
                 OnboardingData::fromArray($this->toOnboardingInput($data)),
             );
         } catch (ValidationException $exception) {
+            $this->notifyErrors($exception);
+
             throw ValidationException::withMessages($this->formErrors($exception));
         } catch (DomainException $exception) {
             ClientServiceResource::notifyDomainError($exception);
 
             throw new Halt;
         }
+    }
+
+    protected function onValidationError(ValidationException $exception): void
+    {
+        parent::onValidationError($exception);
+
+        $this->notifyErrors($exception);
+    }
+
+    /** Errors can belong to fields on earlier wizard steps, which are hidden while the last step is shown. */
+    private function notifyErrors(ValidationException $exception): void
+    {
+        Notification::make()->danger()
+            ->title(ClientServiceResource::t('fix_errors'))
+            ->body(implode("\n", array_merge(...array_values($exception->errors()))))
+            ->send();
     }
 
     /**
@@ -285,8 +304,12 @@ final class CreateClientService extends CreateRecord
             }
         }
 
+        $hasDirectory = self::hasDirectory(app(ClientDirectory::class));
+        $client = $value('client');
+
         $input = [
-            (self::hasDirectory(app(ClientDirectory::class)) ? 'host_client_key' : 'client_id') => $value('client'),
+            // Host keys are strings, but the select casts numeric keys such as user ids to integers.
+            ($hasDirectory ? 'host_client_key' : 'client_id') => $hasDirectory && $client !== null ? (string) $client : $client,
             'template_id' => $template?->getKey(),
             'name' => $value('name'),
             'start_date' => $value('start_date'),

@@ -42,6 +42,7 @@ return [
         'add' => 'Add',
     ],
     'client_services' => [
+        'fix_errors' => 'The service was not saved. Fix these and try again:',
         'model' => 'client service',
         'plural' => 'client services',
         'client' => 'Client',
