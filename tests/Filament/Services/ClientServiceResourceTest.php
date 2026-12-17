@@ -49,6 +49,26 @@ final class ResourceFakeDirectory implements ClientDirectory
     }
 }
 
+/** A host whose client keys are numeric ids, which the client select casts to integers. */
+final class NumericKeyFakeDirectory implements ClientDirectory
+{
+    public function search(string $term, int $limit = 50): array
+    {
+        return ['42' => 'Numeric Host Co'];
+    }
+
+    public function resolve(string|int $hostKey, Authenticatable $actor): Client
+    {
+        return Client::query()->where('host_key', (string) $hostKey)->first()
+            ?? Client::factory()->create(['host_key' => (string) $hostKey, 'name' => 'Numeric Host Co']);
+    }
+
+    public function all(): iterable
+    {
+        return ['42'];
+    }
+}
+
 function withServicePanel(Closure $test): void
 {
     $fixture = new RecordsFixture;
@@ -345,5 +365,47 @@ it('changes the due date of the chosen open cycle and refuses cycles of other se
         expect($older->fresh()->due_date->toDateString())->toBe('2026-05-05')
             ->and($newer->fresh()->due_date->toDateString())->toBe('2026-07-28')
             ->and($foreign->fresh()->due_date->toDateString())->toBe('2026-10-28');
+    });
+});
+
+it('creates a service for a host client whose key is numeric', function (): void {
+    withServicePanel(function ($manager, $staff): void {
+        app()->instance(ClientDirectory::class, new NumericKeyFakeDirectory);
+        $this->actingAs($manager);
+
+        Livewire::test(CreateClientService::class)
+            ->fillForm([
+                'client' => '42', 'template_id' => 'custom', 'name' => 'Bookkeeping',
+                'start_date' => '2026-04-01', 'frequency' => 'monthly', 'due_date' => '2026-05-15',
+                'assigned_user_id' => $staff->getKey(),
+            ])
+            ->goToWizardStep(4)->assertHasNoFormErrors()
+            ->fillForm(['stages' => ['a' => ['name' => 'Filing', 'planned_date' => null, 'is_filing' => true, 'awaits_client' => 'information', 'offset_days' => null]]])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        expect(ClientService::query()->sole()->client->host_key)->toBe('42');
+    });
+});
+
+it('tells the user why saving failed when the error belongs to an earlier step', function (): void {
+    withServicePanel(function ($manager, $staff): void {
+        $this->actingAs($manager);
+        $client = Client::factory()->create();
+
+        Livewire::test(CreateClientService::class)
+            ->fillForm([
+                'client' => (string) $client->getKey(), 'template_id' => 'custom', 'name' => 'Bookkeeping',
+                'start_date' => '2026-04-01', 'frequency' => 'monthly', 'due_date' => '2026-05-15',
+                'assigned_user_id' => $staff->getKey(),
+            ])
+            ->goToWizardStep(4)->assertHasNoFormErrors()
+            ->fillForm(['stages' => ['a' => ['name' => 'Filing', 'is_filing' => true, 'offset_days' => null]]])
+            ->set('data.assigned_user_id', 999999)
+            ->call('create')
+            ->assertHasFormErrors(['assigned_user_id'])
+            ->assertNotified(__('timesheet::services.client_services.fix_errors'));
+
+        expect(ClientService::query()->count())->toBe(0);
     });
 });
