@@ -121,6 +121,24 @@ abstract class MasterResource extends Resource
                         Notification::make()->danger()->title(__('timesheet::ui.cannot_archive'))->send();
                     }
                 }),
+            Action::make('unarchive')->label(__('timesheet::ui.unarchive'))->color('gray')->requiresConfirmation()
+                ->modalDescription(__('timesheet::ui.unarchive_help'))
+                ->modalSubmitActionLabel((string) __('timesheet::ui.unarchive'))
+                ->successNotificationTitle(__('timesheet::ui.record_unarchived'))
+                ->visible(fn (Model $record): bool => $record->getAttribute('archived_at') !== null)
+                ->action(function (Model $record, Action $action): void {
+                    $actor = static::actor();
+                    if (! $record instanceof Client && ! $record instanceof Project && ! $record instanceof Task) {
+                        abort(404);
+                    }
+
+                    try {
+                        app(MasterDataService::class)->unarchive($actor, $record);
+                    } catch (DomainException) {
+                        Notification::make()->danger()->title(__('timesheet::ui.cannot_unarchive'))->send();
+                        $action->halt();
+                    }
+                }),
             ...static::membershipActions(),
         ])->defaultSort('name');
     }

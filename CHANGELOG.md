@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.4 - 2026-12-30
+
+- Added Unarchive for clients, projects, tasks and service templates. Projects of discontinued services stay archived.
+- Added the optional `BatchDocumentStore` contract. Stores that implement it load documents for all clients at once on the service dashboard and expiry report; other stores keep working.
+- Submitting, approving, returning and reopening time now write all selected entries together, so the number of queries no longer grows with the selection.
+- The service pages ship their own styles, so their layout no longer depends on the CSS the host compiles. Run `php artisan filament:assets` after upgrading.
+
 ## v1.4.3 - 2026-12-30
 
 - Fixed the review page: it shows employee names, leaves out the reviewer's own submitted time, and explains a refused selection instead of failing.

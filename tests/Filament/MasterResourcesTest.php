@@ -42,6 +42,10 @@ it('loads authorized master data and routes writes through the audited service',
             ->callAction(TestAction::make('archive')->table($client))->assertHasNoActionErrors();
         expect($client->fresh()->getAttribute('name'))->toBe('Updated')
             ->and($client->fresh()->getAttribute('archived_at'))->not->toBeNull();
+
+        Livewire::test(ListClients::class)->assertActionHidden(TestAction::make('archive')->table($client))
+            ->callAction(TestAction::make('unarchive')->table($client))->assertHasNoActionErrors();
+        expect($client->fresh()->getAttribute('archived_at'))->toBeNull();
     } finally {
         $fixture->down();
     }

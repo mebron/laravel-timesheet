@@ -1,32 +1,36 @@
+@pushOnce('styles')
+    <link rel="stylesheet" href="{{ \Filament\Support\Facades\FilamentAsset::getStyleHref('timesheet', 'mebron/laravel-timesheet') }}">
+@endPushOnce
+
 @php($t = fn (string $key, array $replace = []) => (string) __('timesheet::services.work.'.$key, $replace))
 <x-filament-panels::page>
     <x-filament::section :heading="$t('my_work')">
         @if ($rows === [])
-            <p class="text-sm text-gray-500 dark:text-gray-400">{{ $t('my_work_empty') }}</p>
+            <p class="timesheet-muted">{{ $t('my_work_empty') }}</p>
         @else
-            <div class="overflow-x-auto">
-                <table class="w-full text-start text-sm">
-                    <thead class="text-gray-500 dark:text-gray-400">
+            <div class="timesheet-table-scroll">
+                <table class="timesheet-table">
+                    <thead>
                         <tr>
-                            <th class="px-3 py-2 text-start">{{ $t('client') }}</th>
-                            <th class="px-3 py-2 text-start">{{ $t('service') }}</th>
-                            <th class="px-3 py-2 text-start">{{ $t('period') }}</th>
-                            <th class="px-3 py-2 text-start">{{ $t('due_date') }}</th>
-                            <th class="px-3 py-2 text-start">{{ $t('next_stage') }}</th>
-                            <th class="px-3 py-2"></th>
+                            <th>{{ $t('client') }}</th>
+                            <th>{{ $t('service') }}</th>
+                            <th>{{ $t('period') }}</th>
+                            <th>{{ $t('due_date') }}</th>
+                            <th>{{ $t('next_stage') }}</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($rows as $row)
-                            <tr wire:key="cycle-{{ $row['id'] }}" class="cursor-pointer border-t border-gray-200 hover:bg-gray-50 dark:border-white/10 dark:hover:bg-white/5" onclick="window.location = @js($row['url'])">
-                                <td class="px-3 py-2">{{ $row['client'] }}</td>
-                                <td class="px-3 py-2">
-                                    <a href="{{ $row['url'] }}" class="font-medium text-primary-600 dark:text-primary-400">{{ $row['service'] }}</a>
+                            <tr wire:key="cycle-{{ $row['id'] }}" class="timesheet-row-link" onclick="window.location = @js($row['url'])">
+                                <td>{{ $row['client'] }}</td>
+                                <td>
+                                    <a href="{{ $row['url'] }}" class="timesheet-link">{{ $row['service'] }}</a>
                                 </td>
-                                <td class="px-3 py-2">{{ $row['period'] }}</td>
-                                <td class="px-3 py-2">{{ $row['due'] }}</td>
-                                <td class="px-3 py-2">{{ $row['next'] ?? $t('all_done') }}</td>
-                                <td class="px-3 py-2">
+                                <td>{{ $row['period'] }}</td>
+                                <td>{{ $row['due'] }}</td>
+                                <td>{{ $row['next'] ?? $t('all_done') }}</td>
+                                <td>
                                     @if ($row['flagged'])
                                         <x-filament::badge color="danger">{{ $t('flagged') }}</x-filament::badge>
                                     @endif
@@ -41,21 +45,21 @@
 
     @if ($reminders !== [])
         <x-filament::section :heading="$t('reminders')">
-            <ul class="divide-y divide-gray-200 dark:divide-white/10">
+            <ul>
                 @foreach ($reminders as $reminder)
-                    <li wire:key="reminder-{{ $reminder['id'] }}" class="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <li wire:key="reminder-{{ $reminder['id'] }}" class="timesheet-row timesheet-row-split">
                         <div>
                             @if ($reminder['url'])
-                                <a href="{{ $reminder['url'] }}" class="font-medium text-primary-600 dark:text-primary-400">{{ $reminder['title'] }}</a>
+                                <a href="{{ $reminder['url'] }}" class="timesheet-link">{{ $reminder['title'] }}</a>
                             @else
-                                <span class="font-medium">{{ $reminder['title'] }}</span>
+                                <span class="timesheet-strong">{{ $reminder['title'] }}</span>
                             @endif
-                            <p class="text-sm text-gray-500 dark:text-gray-400">{{ $reminder['body'] }}</p>
+                            <p class="timesheet-muted">{{ $reminder['body'] }}</p>
                         </div>
                         @if ($reminder['snoozed_until'])
-                            <span class="text-sm text-gray-500 dark:text-gray-400">{{ $t('snoozed_until', ['date' => $reminder['snoozed_until']]) }}</span>
+                            <span class="timesheet-muted">{{ $t('snoozed_until', ['date' => $reminder['snoozed_until']]) }}</span>
                         @else
-                            <div class="flex gap-2">
+                            <div class="timesheet-actions">
                                 @foreach ($this->snoozeOptions() as $days)
                                     <x-filament::button size="sm" color="gray" wire:click="snooze('{{ $reminder['id'] }}', {{ $days }})">
                                         {{ $t('snooze_'.$days) }}

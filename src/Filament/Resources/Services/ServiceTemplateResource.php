@@ -186,6 +186,12 @@ final class ServiceTemplateResource extends Resource
                 ->action(function (ServiceTemplate $record): void {
                     app(TemplateService::class)->archive(static::actor(), (int) $record->getKey());
                 }),
+            Action::make('unarchive')->label($t('unarchive'))->color('gray')->requiresConfirmation()
+                ->modalDescription($t('unarchive_help'))
+                ->visible(fn (ServiceTemplate $record): bool => self::canViewAny() && $record->getAttribute('archived_at') !== null)
+                ->action(function (ServiceTemplate $record): void {
+                    app(TemplateService::class)->unarchive(static::actor(), (int) $record->getKey());
+                }),
         ])->defaultSort('name');
     }
 

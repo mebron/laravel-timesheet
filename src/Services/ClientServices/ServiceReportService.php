@@ -12,7 +12,9 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Mebron\Timesheet\Contracts\Clock;
+use Mebron\Timesheet\Contracts\Services\BatchDocumentStore;
 use Mebron\Timesheet\Contracts\Services\DocumentStore;
+use Mebron\Timesheet\Data\Services\ClientDocumentData;
 use Mebron\Timesheet\Data\Services\ServiceReportFilters;
 use Mebron\Timesheet\Enums\Services\CycleStatus;
 use Mebron\Timesheet\Enums\Services\DocumentRequestStatus;
@@ -71,8 +73,8 @@ final readonly class ServiceReportService
         $limit = $today->addDays(self::EXPIRY_WINDOW_DAYS)->toDateString();
         $expiring = 0;
 
-        foreach ($this->clients(ServiceReportFilters::none()) as $client) {
-            foreach ($this->documents->forClient($client) as $document) {
+        foreach ($this->clientDocuments($this->clients(ServiceReportFilters::none())) as $documents) {
+            foreach ($documents as $document) {
                 $expires = $document->expiresOn?->toDateString();
 
                 if ($expires !== null && $expires >= $day && $expires <= $limit) {
@@ -271,9 +273,11 @@ final readonly class ServiceReportService
     private function documentExpiry(ServiceReportFilters $f, CarbonImmutable $today): array
     {
         $found = [];
+        $clients = $this->clients($f);
+        $documents = $this->clientDocuments($clients);
 
-        foreach ($this->clients($f) as $client) {
-            foreach ($this->documents->forClient($client) as $document) {
+        foreach ($clients as $client) {
+            foreach ($documents[(int) $client->getKey()] ?? [] as $document) {
                 $expires = $document->expiresOn?->startOfDay();
 
                 if ($expires === null
@@ -361,6 +365,27 @@ final readonly class ServiceReportService
             ->whereIn('id', $this->services($f)->select('client_id'))
             ->orderBy('name')->orderBy('id')
             ->get();
+    }
+
+    /**
+     * Stores that support it are asked once for every client instead of once per client.
+     *
+     * @param  Collection<int, Client>  $clients
+     * @return array<int, list<ClientDocumentData>>
+     */
+    private function clientDocuments(Collection $clients): array
+    {
+        if ($this->documents instanceof BatchDocumentStore) {
+            return $this->documents->forClients(array_values($clients->all()));
+        }
+
+        $documents = [];
+
+        foreach ($clients as $client) {
+            $documents[(int) $client->getKey()] = $this->documents->forClient($client);
+        }
+
+        return $documents;
     }
 
     private function serviceOf(ServiceCycle $cycle): ClientService

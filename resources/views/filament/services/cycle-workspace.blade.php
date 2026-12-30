@@ -1,10 +1,14 @@
+@pushOnce('styles')
+    <link rel="stylesheet" href="{{ \Filament\Support\Facades\FilamentAsset::getStyleHref('timesheet', 'mebron/laravel-timesheet') }}">
+@endPushOnce
+
 @php($t = fn (string $key, array $replace = []) => (string) __('timesheet::services.work.'.$key, $replace))
 <x-filament-panels::page>
     <x-filament::section>
-        <div class="flex flex-wrap items-center gap-x-8 gap-y-2 text-sm">
-            <div><span class="text-gray-500 dark:text-gray-400">{{ $t('client') }}</span> <span class="font-medium">{{ $client }}</span></div>
-            <div><span class="text-gray-500 dark:text-gray-400">{{ $t('period') }}</span> <span class="font-medium">{{ $cycle->period_label }}</span></div>
-            <div><span class="text-gray-500 dark:text-gray-400">{{ $t('due_date') }}</span> <span class="font-medium">{{ $cycle->due_date?->toDateString() }}</span></div>
+        <div class="timesheet-meta">
+            <div><span class="timesheet-muted">{{ $t('client') }}</span> <span class="timesheet-strong">{{ $client }}</span></div>
+            <div><span class="timesheet-muted">{{ $t('period') }}</span> <span class="timesheet-strong">{{ $cycle->period_label }}</span></div>
+            <div><span class="timesheet-muted">{{ $t('due_date') }}</span> <span class="timesheet-strong">{{ $cycle->due_date?->toDateString() }}</span></div>
             @if ($flagged)
                 <x-filament::badge color="danger">{{ $t('flagged') }}</x-filament::badge>
             @endif
@@ -15,36 +19,36 @@
     </x-filament::section>
 
     <x-filament::section :heading="$t('stage')">
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead class="text-gray-500 dark:text-gray-400">
+        <div class="timesheet-table-scroll">
+            <table class="timesheet-table">
+                <thead>
                     <tr>
-                        <th class="px-3 py-2 text-start">{{ $t('stage') }}</th>
-                        <th class="px-3 py-2 text-start">{{ $t('planned') }}</th>
-                        <th class="px-3 py-2 text-start">{{ $t('actual') }}</th>
-                        <th class="px-3 py-2 text-start">{{ $t('status') }}</th>
-                        <th class="px-3 py-2 text-start">{{ $t('delay') }}</th>
-                        <th class="px-3 py-2"></th>
+                        <th>{{ $t('stage') }}</th>
+                        <th>{{ $t('planned') }}</th>
+                        <th>{{ $t('actual') }}</th>
+                        <th>{{ $t('status') }}</th>
+                        <th>{{ $t('delay') }}</th>
+                        <th></th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($cycle->stages as $stage)
-                        <tr wire:key="stage-{{ $stage->id }}" class="border-t border-gray-200 dark:border-white/10">
-                            <td class="px-3 py-2">{{ $stage->name }}</td>
-                            <td class="px-3 py-2">{{ $stage->planned_date?->toDateString() }}</td>
-                            <td class="px-3 py-2">{{ $stage->actual_date?->toDateString() }}</td>
-                            <td class="px-3 py-2">
+                        <tr wire:key="stage-{{ $stage->id }}">
+                            <td>{{ $stage->name }}</td>
+                            <td>{{ $stage->planned_date?->toDateString() }}</td>
+                            <td>{{ $stage->actual_date?->toDateString() }}</td>
+                            <td>
                                 <x-filament::badge :color="match ($stage->status->value) { 'done' => 'success', 'delayed' => 'danger', 'in_progress' => 'info', default => 'gray' }">{{ $t($stage->status->value) }}</x-filament::badge>
                             </td>
-                            <td class="px-3 py-2">
+                            <td>
                                 @if ($stage->delay_reason)
                                     {{ \Mebron\Timesheet\Filament\Resources\Services\ClientServiceResource::enumLabel($stage->delay_reason) }}
                                     @if ($stage->delay_explanation)
-                                        <span class="block text-gray-500 dark:text-gray-400">{{ $stage->delay_explanation }}</span>
+                                        <span class="timesheet-muted timesheet-context">{{ $stage->delay_explanation }}</span>
                                     @endif
                                 @endif
                             </td>
-                            <td class="px-3 py-2 text-end">
+                            <td class="timesheet-table-actions">
                                 @if ($isOpen)
                                     <x-filament::button size="xs" wire:click="mountAction('updateStage', { stage: {{ $stage->id }} })">{{ $t('update_stage') }}</x-filament::button>
                                     @if ($canManage)
@@ -61,50 +65,50 @@
 
     <x-filament::section :heading="$t('documents')">
         @forelse ($cycle->documentRequests as $request)
-            <div wire:key="request-{{ $request->id }}" class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 py-2 first:border-t-0 dark:border-white/10">
+            <div wire:key="request-{{ $request->id }}" class="timesheet-row timesheet-row-split">
                 <div>
-                    <span class="font-medium">{{ $request->label }}</span>
-                    <x-filament::badge class="ms-2" :color="match ($request->status->value) { 'received' => 'success', 'waived' => 'gray', default => 'warning' }">{{ $t($request->status->value) }}</x-filament::badge>
+                    <span class="timesheet-strong">{{ $request->label }}</span>
+                    <x-filament::badge :color="match ($request->status->value) { 'received' => 'success', 'waived' => 'gray', default => 'warning' }">{{ $t($request->status->value) }}</x-filament::badge>
                 </div>
                 @if ($isOpen && $request->status === \Mebron\Timesheet\Enums\Services\DocumentRequestStatus::Requested)
-                    <div class="flex gap-2">
+                    <div class="timesheet-actions">
                         <x-filament::button size="xs" wire:click="mountAction('receiveDocument', { request: {{ $request->id }} })">{{ $t('receive_document') }}</x-filament::button>
                         <x-filament::button size="xs" color="gray" wire:click="mountAction('waiveDocument', { request: {{ $request->id }} })">{{ $t('waive_document') }}</x-filament::button>
                     </div>
                 @endif
             </div>
         @empty
-            <p class="text-sm text-gray-500 dark:text-gray-400">{{ $t('none') }}</p>
+            <p class="timesheet-muted">{{ $t('none') }}</p>
         @endforelse
     </x-filament::section>
 
     <x-filament::section :heading="$t('notes')">
         @forelse ($cycle->notes->sortByDesc('id') as $note)
-            <div wire:key="note-{{ $note->id }}" class="border-t border-gray-200 py-2 text-sm first:border-t-0 dark:border-white/10">
+            <div wire:key="note-{{ $note->id }}" class="timesheet-row">
                 <p>{{ $note->body }}</p>
-                <p class="text-gray-500 dark:text-gray-400">
+                <p class="timesheet-muted">
                     {{ $note->created_at?->toDateTimeString() }}
                     @if ($note->filing_reference) &middot; {{ $note->filing_reference }} @endif
                     @if ($note->share_with_client) &middot; {{ $t('share_with_client') }} @endif
                 </p>
             </div>
         @empty
-            <p class="text-sm text-gray-500 dark:text-gray-400">{{ $t('none') }}</p>
+            <p class="timesheet-muted">{{ $t('none') }}</p>
         @endforelse
     </x-filament::section>
 
     <x-filament::section :heading="$t('files')">
         @forelse ($files as $file)
-            <div class="border-t border-gray-200 py-2 text-sm first:border-t-0 dark:border-white/10">
+            <div class="timesheet-row">
                 @if ($file['url'])
-                    <a href="{{ $file['url'] }}" target="_blank" rel="noopener" class="font-medium text-primary-600 dark:text-primary-400">{{ $file['label'] }}</a>
+                    <a href="{{ $file['url'] }}" target="_blank" rel="noopener" class="timesheet-link">{{ $file['label'] }}</a>
                 @else
-                    <span class="font-medium">{{ $file['label'] }}</span>
+                    <span class="timesheet-strong">{{ $file['label'] }}</span>
                 @endif
-                <span class="text-gray-500 dark:text-gray-400">&middot; {{ $file['kind'] }}</span>
+                <span class="timesheet-muted">&middot; {{ $file['kind'] }}</span>
             </div>
         @empty
-            <p class="text-sm text-gray-500 dark:text-gray-400">{{ $t('none') }}</p>
+            <p class="timesheet-muted">{{ $t('none') }}</p>
         @endforelse
     </x-filament::section>
 </x-filament-panels::page>

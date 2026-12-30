@@ -15,6 +15,8 @@ return [
         'archived' => 'Archived',
         'archive' => 'Archive',
         'archive_help' => 'Archived templates can no longer be assigned to new services.',
+        'unarchive' => 'Unarchive',
+        'unarchive_help' => 'This template can be assigned to new services again.',
         'due_rule' => 'Due date rule',
         'due_rule_help' => 'Leave the anchor empty for no automatic due date.',
         'anchor' => 'Anchor',
