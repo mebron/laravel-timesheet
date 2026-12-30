@@ -15,15 +15,18 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Mebron\Timesheet\Enums\ApprovalTransition;
 use Mebron\Timesheet\Enums\Capability;
 use Mebron\Timesheet\Enums\EntryStatus;
+use Mebron\Timesheet\Models\TimeEntry;
 use Mebron\Timesheet\Services\ApprovalService;
 use Mebron\Timesheet\Services\TimesheetAccess;
 use Mebron\Timesheet\Support\Duration;
+use Mebron\Timesheet\Support\HostUser;
 
 final class ReviewPage extends AuthorizedPage implements HasTable
 {
@@ -66,10 +69,14 @@ final class ReviewPage extends AuthorizedPage implements HasTable
         $canApprove = $access->allows($actor, Capability::Approve);
 
         return $table->query(fn () => $access->reviewEntries($this->actor(), $canApprove ? Capability::Approve : Capability::Reopen)
-            ->whereIn('status', $canApprove ? [EntryStatus::Submitted->value, EntryStatus::Approved->value] : [EntryStatus::Approved->value]))
+            ->whereIn('status', $canApprove ? [EntryStatus::Submitted->value, EntryStatus::Approved->value] : [EntryStatus::Approved->value])
+            // Nobody can approve or return their own time, so it never waits for them here.
+            ->whereNot(fn (Builder $own) => $own->where('user_id', $this->actor()->getAuthIdentifier())->where('status', EntryStatus::Submitted->value))
+            ->with('user'))
             ->columns([
                 TextColumn::make('work_date')->label(__('timesheet::ui.work_date'))->date()->sortable(),
-                TextColumn::make('user_id')->label(__('timesheet::ui.employee')),
+                TextColumn::make('user_id')->label(__('timesheet::ui.employee'))
+                    ->formatStateUsing(fn (TimeEntry $record): string => $record->user === null ? '#'.$record->getAttribute('user_id') : HostUser::label($record->user)),
                 TextColumn::make('task.project.name')->label(__('timesheet::ui.project')),
                 TextColumn::make('task.name')->label(__('timesheet::ui.task')),
                 TextColumn::make('activity_note')->label(__('timesheet::ui.activity'))->wrap(),
@@ -127,6 +134,9 @@ final class ReviewPage extends AuthorizedPage implements HasTable
                         $this->validateAction(fn () => throw $exception);
                     }
                     Notification::make()->danger()->title($exception->getMessage())->send();
+                    $action->halt();
+                } catch (AuthorizationException) {
+                    Notification::make()->danger()->title(__('timesheet::approval.not_allowed'))->send();
                     $action->halt();
                 }
             });

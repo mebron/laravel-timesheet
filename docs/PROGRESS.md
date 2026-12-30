@@ -130,3 +130,8 @@ T31 is cancelled. The package and its optional built-in Filament plugin are the 
 
 - Added the `timesheet:services:import-clients --actor=<id>` command (requires `services_manage`; idempotent; reports created and updated counts), the README "Client services" section and the v1.4.0 changelog entry. v1.4.0 is not tagged or merged yet; that awaits owner approval.
 - Verification: see the task 19 report; `composer check` passed.
+
+### 2026-12-30 - Review, timer correction, stage, report and reminder fixes
+
+- Fixed seven defects found in a module review; see the v1.4.3 changelog entry. Each has a regression test that failed first. D09 (returned entries editable) now also holds for timer entries.
+- Full Pest suite passed (269 tests; MySQL-only concurrency deferred to CI). Pint and serial PHPStan passed.

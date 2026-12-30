@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.4.3 - 2026-12-30
+
+- Fixed the review page: it shows employee names, leaves out the reviewer's own submitted time, and explains a refused selection instead of failing.
+- Draft and returned timer entries can now be corrected or deleted. Timed activity can be shortened but not extended or moved to another day, and duration changes are audited.
+- Moving a missed planned date ahead now clears the stage's delayed status. The earlier delay stays in its history.
+- The staff workload report credits hours to the person who logged them.
+- Document reminders are spaced per client, so a contact shared by several companies hears about each one.
+- Retrying a reminder after a failed email no longer repeats the in-app notification.
+
 ## v1.4.0 - 2026-12-15
 
 - Added the Client Services module: recurring client services with cycles, stages, templates, reminders, documents and deliverables, behind the `services` and `client_portal` feature flags.

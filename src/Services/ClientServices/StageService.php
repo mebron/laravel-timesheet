@@ -13,6 +13,7 @@ use Mebron\Timesheet\Contracts\Clock;
 use Mebron\Timesheet\Enums\Services\CycleStatus;
 use Mebron\Timesheet\Enums\Services\DelayReason;
 use Mebron\Timesheet\Enums\Services\StageStatus;
+use Mebron\Timesheet\Models\AuditEvent;
 use Mebron\Timesheet\Models\Services\CycleStage;
 use Mebron\Timesheet\Models\Services\ServiceCycle;
 use Mebron\Timesheet\Models\Services\StageDateChange;
@@ -110,6 +111,7 @@ final readonly class StageService
 
             $this->audit->record($actor, $stage, 'updated', $delayed ? $explanation : null, [
                 'status' => $newStatus->value,
+                'progress' => $status->value,
                 'actual_date' => $actual?->toDateString(),
                 'delay_reason' => $delayed ? $reason->value : null,
             ]);
@@ -136,7 +138,7 @@ final readonly class StageService
                 throw ValidationException::withMessages(['date' => 'The planned date is unchanged.']);
             }
 
-            $stage->forceFill(['planned_date' => $new])->save();
+            $stage->forceFill(['planned_date' => $new] + $this->clearedDelay($stage, $date))->save();
             $this->recordChange($stage, 'planned_date', $old, $new, $reason, null, $actor);
             $this->audit->record($actor, $stage, 'planned_date_changed', $reason, ['old' => $old, 'new' => $new]);
         }, 3);
@@ -218,6 +220,35 @@ final readonly class StageService
             ->whereNotIn('status', [StageStatus::Done->value, StageStatus::Delayed->value])
             ->whereIn('cycle_id', ServiceCycle::query()->where('status', CycleStatus::Open->value)->select('id'))
             ->update(['status' => StageStatus::Delayed->value]);
+    }
+
+    /**
+     * A new plan that is no longer missed ends the delay: the stage returns to the progress last recorded
+     * for it. The reason given for the old plan stays in the stage history.
+     *
+     * @return array<string, string|null>
+     */
+    private function clearedDelay(CycleStage $stage, CarbonImmutable $planned): array
+    {
+        if ($stage->getAttribute('status') !== StageStatus::Delayed
+            || $this->delays->isDelayed($planned->startOfDay(), $stage->getAttribute('actual_date'), $this->today())) {
+            return [];
+        }
+
+        $update = AuditEvent::query()->where('subject_type', class_basename($stage))->where('subject_id', $stage->getKey())
+            ->where('event', 'updated')->orderByDesc('id')->first();
+        $metadata = $update?->getAttribute('metadata');
+        $progress = is_array($metadata) ? StageStatus::tryFrom((string) ($metadata['progress'] ?? $metadata['status'] ?? '')) : null;
+
+        return [
+            'status' => match (true) {
+                $update === null => StageStatus::Pending->value,
+                $progress === null, $progress === StageStatus::Delayed, $progress === StageStatus::Done => StageStatus::InProgress->value,
+                default => $progress->value,
+            },
+            'delay_reason' => null,
+            'delay_explanation' => null,
+        ];
     }
 
     private function authorizeStage(Authenticatable $actor, int $stageId): void

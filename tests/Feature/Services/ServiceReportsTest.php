@@ -8,6 +8,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Mebron\Timesheet\Contracts\Clock;
 use Mebron\Timesheet\Contracts\Services\DocumentStore;
 use Mebron\Timesheet\Data\Services\ClientDocumentData;
 use Mebron\Timesheet\Data\Services\ServiceReportFilters;
@@ -27,6 +28,7 @@ use Mebron\Timesheet\Models\Task;
 use Mebron\Timesheet\Models\TimeEntry;
 use Mebron\Timesheet\Services\ClientServices\ServiceReportService;
 use Mebron\Timesheet\Support\HostUser;
+use Mebron\Timesheet\Tests\Fixtures\TestClock;
 use Mebron\Timesheet\Tests\RecordsFixture;
 
 final class ReportsFakeStore implements DocumentStore
@@ -263,5 +265,30 @@ it('streams an xlsx and a pdf with a header row', function (): void {
 
         config()->set('timesheet.export_limits.max_rows', 0);
         expect(fn () => $download->xlsx($reporter, ServiceReport::ComplianceCalendar, $filters))->toThrow(ValidationException::class);
+    });
+});
+
+it('credits workload hours to the person who logged them', function (): void {
+    withReportsFixture(function ($fixture, $reporter, $staff, $other): void {
+        $staff->forceFill(['name' => 'Aisha'])->save();
+        $other->forceFill(['name' => 'Omar'])->save();
+        app()->instance(Clock::class, new TestClock(CarbonImmutable::parse('2026-07-15 09:00:00', 'UTC')));
+        $service = reportService($staff);
+        reportCycle($service, '2026-07-20');
+        $task = new Task;
+        $task->forceFill(['name' => 'T', 'code' => 'T1']);
+        $service->project->tasks()->save($task);
+        foreach ([[$staff, 1800], [$other, 3600]] as [$person, $seconds]) {
+            (new TimeEntry)->forceFill([
+                'user_id' => $person->getKey(), 'task_id' => $task->getKey(), 'work_date' => '2026-07-01',
+                'duration_seconds' => $seconds, 'activity_note' => 'x', 'entry_type' => 'manual', 'status' => EntryStatus::Approved,
+            ])->save();
+        }
+        $rows = fn (array $filters): array => app(ServiceReportService::class)
+            ->rows($reporter, ServiceReport::StaffWorkload, ServiceReportFilters::fromArray($filters))['rows'];
+
+        expect($rows([]))->toBe([['Aisha', 1, 0, 1, 0.5], ['Omar', 0, 0, 0, 1.0]])
+            ->and($rows(['assignedUserId' => $other->getKey()]))->toBe([['Omar', 0, 0, 0, 1.0]])
+            ->and($rows(['assignedUserId' => $staff->getKey()]))->toBe([['Aisha', 1, 0, 1, 0.5]]);
     });
 });

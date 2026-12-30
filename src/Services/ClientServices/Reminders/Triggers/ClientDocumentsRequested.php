@@ -82,7 +82,7 @@ final readonly class ClientDocumentsRequested implements ReminderTrigger
 
             $waited = ReminderSettings::daysBetween($this->settings->orgDate($oldest), $today);
 
-            if ($waited < $every || $this->contactedWithin($contact->getAuthIdentifier(), $today, $every)) {
+            if ($waited < $every || $this->contactedWithin($contact->getAuthIdentifier(), (int) $client->getKey(), $today, $every)) {
                 continue;
             }
 
@@ -98,12 +98,18 @@ final readonly class ClientDocumentsRequested implements ReminderTrigger
         }
     }
 
-    /** Whether the contact got a document notice or reminder in the last $every days (today included). */
-    private function contactedWithin(mixed $recipientId, CarbonImmutable $today, int $every): bool
+    /** Whether the contact got a document notice or reminder about this client in the last $every days (today included). */
+    private function contactedWithin(mixed $recipientId, int $clientId, CarbonImmutable $today, int $every): bool
     {
         return ReminderLog::query()
             ->where('reminder_type', ReminderType::ClientDocumentsRequested->value)
             ->where('recipient_id', $recipientId)
+            ->where(fn (Builder $subject) => $subject
+                ->where(fn (Builder $grouped) => $grouped->where('subject_type', class_basename(Client::class))->where('subject_id', $clientId))
+                // The immediate notice is logged against the first document request of its batch.
+                ->orWhere(fn (Builder $batch) => $batch->where('subject_type', class_basename(DocumentRequest::class))
+                    ->whereIn('subject_id', DocumentRequest::query()->select('id')
+                        ->whereHas('cycle.service', fn (Builder $services) => $services->where('client_id', $clientId)))))
             ->where('sent_on', '>', $today->subDays($every)->toDateString())
             ->where('sent_on', '<=', $today->toDateString())
             ->exists();

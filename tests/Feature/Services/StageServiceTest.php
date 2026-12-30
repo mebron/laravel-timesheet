@@ -290,3 +290,37 @@ it('keeps a delay in history when a late update has a reason but no actual date,
             ->and($changes->firstWhere('field', 'actual_date')->getAttribute('delay_reason'))->toBe(DelayReason::ClientDelay);
     });
 });
+
+it('clears the delayed status when the planned date moves ahead', function (): void {
+    withStageFixture(function ($manager, $staff, $reviewer, $stranger, $cycle, $stages): void {
+        $service = app(StageService::class);
+        $untouched = $stages['Preparation'];
+        $service->markOverdueDelayed(stageDay('2026-07-15'));
+        $service->changePlannedDate($manager, (int) $untouched->getKey(), stageDay('2026-07-14'), 'Still in the past');
+        expect($untouched->refresh()->getAttribute('status'))->toBe(StageStatus::Delayed);
+
+        $service->changePlannedDate($manager, (int) $untouched->getKey(), stageDay('2026-07-18'), 'Agreed with the client');
+        expect($untouched->refresh()->getAttribute('status'))->toBe(StageStatus::Pending)
+            ->and($cycle->refresh()->isFlagged(stageDay('2026-07-15')))->toBeFalse();
+
+        $service->update($staff, (int) $untouched->getKey(), StageStatus::InProgress, null, null, null);
+        $service->markOverdueDelayed(stageDay('2026-07-19'));
+        $service->changePlannedDate($manager, (int) $untouched->getKey(), stageDay('2026-07-25'), 'Agreed again');
+        expect($untouched->refresh()->getAttribute('status'))->toBe(StageStatus::InProgress);
+    });
+});
+
+it('drops a superseded delay reason but keeps it in the history', function (): void {
+    withStageFixture(function ($manager, $staff, $reviewer, $stranger, $cycle, $stages): void {
+        $service = app(StageService::class);
+        $id = (int) $stages['Preparation']->getKey();
+        $service->update($staff, $id, StageStatus::InProgress, null, DelayReason::Workload, 'Too much work this week');
+        $service->changePlannedDate($manager, $id, stageDay('2026-07-18'), 'Agreed with the client');
+
+        $stage = $stages['Preparation']->refresh();
+        expect($stage->getAttribute('status'))->toBe(StageStatus::InProgress)
+            ->and($stage->getAttribute('delay_reason'))->toBeNull()
+            ->and($stage->getAttribute('delay_explanation'))->toBeNull()
+            ->and($stage->dateChanges()->where('field', 'delay')->exists())->toBeTrue();
+    });
+});
