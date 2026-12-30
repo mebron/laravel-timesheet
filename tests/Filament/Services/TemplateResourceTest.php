@@ -140,6 +140,9 @@ it('edits an existing template and archives it', function (): void {
         Livewire::test(ListServiceTemplates::class)
             ->callAction(TestAction::make('archive')->table($template))->assertHasNoActionErrors();
         expect($template->fresh()->archived_at)->not->toBeNull();
+        Livewire::test(ListServiceTemplates::class)
+            ->callAction(TestAction::make('unarchive')->table($template))->assertHasNoActionErrors();
+        expect($template->fresh()->archived_at)->toBeNull();
     });
 });
 

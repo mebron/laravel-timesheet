@@ -72,4 +72,19 @@ final readonly class TemplateService
             }
         }, 3);
     }
+
+    public function unarchive(Authenticatable $actor, int $id): void
+    {
+        $this->access->authorizeManage($actor);
+        $this->rateLimiter->consume($actor);
+
+        DB::transaction(function () use ($actor, $id): void {
+            $template = ServiceTemplate::query()->lockForUpdate()->findOrFail($id);
+
+            if ($template->getAttribute('archived_at') !== null) {
+                $template->forceFill(['archived_at' => null])->save();
+                $this->audit->record($actor, $template, 'unarchived');
+            }
+        }, 3);
+    }
 }

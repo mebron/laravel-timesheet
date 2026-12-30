@@ -64,6 +64,109 @@
     white-space: pre-wrap;
 }
 
+.timesheet-meta,
+.timesheet-row-split,
+.timesheet-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.timesheet-meta {
+    gap: .5rem 2rem;
+}
+
+.timesheet-row-split {
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.timesheet-row-split > div:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .5rem;
+}
+
+.timesheet-row-split > div:first-child > p {
+    flex-basis: 100%;
+}
+
+.timesheet-row {
+    padding-block: .6rem;
+}
+
+.timesheet-row + .timesheet-row,
+.timesheet-table tbody tr {
+    border-block-start: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.timesheet-muted,
+.timesheet-table thead {
+    color: color-mix(in srgb, currentColor 68%, transparent);
+}
+
+.timesheet-strong,
+.timesheet-link {
+    font-weight: 500;
+}
+
+.timesheet-link {
+    color: var(--primary-700);
+}
+
+.dark .timesheet-link {
+    color: var(--primary-400);
+}
+
+.timesheet-table-scroll {
+    overflow-x: auto;
+}
+
+.timesheet-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.timesheet-table th,
+.timesheet-table td {
+    padding: .5rem .75rem;
+    text-align: start;
+}
+
+.timesheet-table td.timesheet-table-actions {
+    text-align: end;
+}
+
+.timesheet-row-link {
+    cursor: pointer;
+}
+
+.timesheet-row-link:hover {
+    background: color-mix(in srgb, currentColor 4%, transparent);
+}
+
+.timesheet-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1rem;
+}
+
+.timesheet-stat-value {
+    font-size: 1.5rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.timesheet-space-above {
+    margin-block-start: 1rem;
+}
+
+.timesheet-space-below {
+    margin-block-end: 1rem;
+}
+
 @media (max-width: 767px) {
     .timesheet-grid-scroll {
         display: none;

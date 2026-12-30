@@ -11,8 +11,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Mebron\Timesheet\Enums\Capability;
 use Mebron\Timesheet\Enums\ClientType;
+use Mebron\Timesheet\Enums\Services\ServiceStatus;
 use Mebron\Timesheet\Models\Client;
 use Mebron\Timesheet\Models\Project;
+use Mebron\Timesheet\Models\Services\ClientService;
 use Mebron\Timesheet\Models\Task;
 use Mebron\Timesheet\Models\TimeEntry;
 use Mebron\Timesheet\Models\TimerSession;
@@ -242,6 +244,29 @@ final readonly class MasterDataService
                 $locked->forceFill(['archived_at' => now('UTC')])->save();
                 $this->audit->record($actor, $locked, 'archived');
             }
+        }, 3);
+    }
+
+    /** Makes an archived record available for new time again. Archived records inside it stay archived. */
+    public function unarchive(Authenticatable $actor, Client|Project|Task $record): void
+    {
+        $this->authorize($actor);
+        $this->rateLimiter->consume($actor);
+
+        DB::transaction(function () use ($actor, $record): void {
+            $locked = $record->newQuery()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->getAttribute('archived_at') === null) {
+                return;
+            }
+
+            if ($locked instanceof Project && ClientService::query()->where('project_id', $locked->getKey())
+                ->where('status', ServiceStatus::Discontinued->value)->exists()) {
+                throw new DomainException('service_discontinued');
+            }
+
+            $locked->forceFill(['archived_at' => null])->save();
+            $this->audit->record($actor, $locked, 'unarchived');
         }, 3);
     }
 

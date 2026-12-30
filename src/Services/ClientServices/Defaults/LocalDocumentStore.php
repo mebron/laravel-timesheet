@@ -10,12 +10,12 @@ use Illuminate\Contracts\Config\Repository;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\URL;
 use InvalidArgumentException;
-use Mebron\Timesheet\Contracts\Services\DocumentStore;
+use Mebron\Timesheet\Contracts\Services\BatchDocumentStore;
 use Mebron\Timesheet\Data\Services\ClientDocumentData;
 use Mebron\Timesheet\Models\Client;
 use Mebron\Timesheet\Models\Services\ClientDocument;
 
-final readonly class LocalDocumentStore implements DocumentStore
+final readonly class LocalDocumentStore implements BatchDocumentStore
 {
     public function __construct(private Repository $config) {}
 
@@ -28,12 +28,18 @@ final readonly class LocalDocumentStore implements DocumentStore
 
     public function forClient(Client $client): array
     {
-        $documents = ClientDocument::query()->where('client_id', $client->getKey())->orderBy('id')->get();
+        return $this->forClients([$client])[(int) $client->getKey()] ?? [];
+    }
+
+    public function forClients(array $clients): array
+    {
+        $ids = array_map(fn (Client $client): int => (int) $client->getKey(), $clients);
+        $documents = ClientDocument::query()->whereIn('client_id', $ids)->orderBy('id')->get();
 
         $list = [];
 
         foreach ($documents as $document) {
-            $list[] = new ClientDocumentData(
+            $list[(int) $document->getAttribute('client_id')][] = new ClientDocumentData(
                 reference: (string) $document->getKey(),
                 type: (string) $document->getAttribute('type'),
                 label: (string) $document->getAttribute('label'),

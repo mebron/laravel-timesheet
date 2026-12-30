@@ -104,8 +104,10 @@ final readonly class ApprovalService
             $tasks = $transition === ApprovalTransition::Submit ? [] : $this->lockTasks($entries);
             $actorId = (int) $actor->getAuthIdentifier();
 
+            $reviewable = array_map(fn (Task $task): bool => $this->access->mayReview($actor, $transition->capability(), $task), $tasks);
+
             foreach ($entries as $entry) {
-                $this->authorizeEntry($actor, $transition, $entry, $tasks, $actorId);
+                $this->authorizeEntry($actor, $transition, $entry, $reviewable, $actorId);
 
                 $status = $entry->getAttribute('status');
                 if (! $status instanceof EntryStatus || ! $transition->accepts($status)) {
@@ -113,23 +115,27 @@ final readonly class ApprovalService
                 }
             }
 
+            // Every entry gets the same values, so they are written with one update and one audit insert.
             $now = $this->clock->now();
+            $changes = ['updated_at' => $now] + match ($transition) {
+                ApprovalTransition::Submit => [
+                    'status' => EntryStatus::Submitted, 'submitted_at' => $now,
+                    'approved_by' => null, 'approved_at' => null, 'returned_reason' => null,
+                ],
+                ApprovalTransition::Approve => [
+                    'status' => EntryStatus::Approved, 'approved_by' => $actorId, 'approved_at' => $now,
+                    'returned_reason' => null,
+                ],
+                ApprovalTransition::Return, ApprovalTransition::Reopen => [
+                    'status' => EntryStatus::Returned, 'approved_by' => null, 'approved_at' => null,
+                    'returned_reason' => $reason,
+                ],
+            };
+            TimeEntry::query()->whereKey($ids)->update((new TimeEntry)->forceFill($changes)->getAttributes());
+            $this->audit->recordMany($actor, $entries, $transition->value, $reason);
+
             foreach ($entries as $entry) {
-                $entry->forceFill(match ($transition) {
-                    ApprovalTransition::Submit => [
-                        'status' => EntryStatus::Submitted, 'submitted_at' => $now,
-                        'approved_by' => null, 'approved_at' => null, 'returned_reason' => null,
-                    ],
-                    ApprovalTransition::Approve => [
-                        'status' => EntryStatus::Approved, 'approved_by' => $actorId, 'approved_at' => $now,
-                        'returned_reason' => null,
-                    ],
-                    ApprovalTransition::Return, ApprovalTransition::Reopen => [
-                        'status' => EntryStatus::Returned, 'approved_by' => null, 'approved_at' => null,
-                        'returned_reason' => $reason,
-                    ],
-                })->save();
-                $this->audit->record($actor, $entry, $transition->value, $reason);
+                $entry->forceFill($changes)->syncOriginal();
 
                 $id = (int) $entry->getKey();
                 event(match ($transition) {
@@ -160,12 +166,12 @@ final readonly class ApprovalService
         return $tasks;
     }
 
-    /** @param array<int, Task> $tasks */
+    /** @param array<int, bool> $reviewable Task id => whether the actor may review it. */
     private function authorizeEntry(
         Authenticatable $actor,
         ApprovalTransition $transition,
         TimeEntry $entry,
-        array $tasks,
+        array $reviewable,
         int $actorId,
     ): void {
         $owns = (int) $entry->getAttribute('user_id') === $actorId;
@@ -178,7 +184,7 @@ final readonly class ApprovalService
         }
 
         if (($owns && $transition !== ApprovalTransition::Reopen)
-            || ! $this->access->mayReview($actor, $transition->capability(), $tasks[(int) $entry->getAttribute('task_id')])) {
+            || ! $reviewable[(int) $entry->getAttribute('task_id')]) {
             throw new AuthorizationException;
         }
     }
