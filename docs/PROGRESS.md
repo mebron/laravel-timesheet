@@ -135,3 +135,9 @@ T31 is cancelled. The package and its optional built-in Filament plugin are the 
 
 - Fixed seven defects found in a module review; see the v1.4.3 changelog entry. Each has a regression test that failed first. D09 (returned entries editable) now also holds for timer entries.
 - Full Pest suite passed (269 tests; MySQL-only concurrency deferred to CI). Pint and serial PHPStan passed.
+
+### 2026-12-30 - Unarchive, batched queries and service page styles
+
+- Added unarchive for master data and service templates, one-pass writes for approval transitions, the optional `BatchDocumentStore` contract and package-owned styles for the service pages; see the v1.4.4 changelog entry.
+- On SQLite with 80 clients the service dashboard went from 86 to 7 queries and the document expiry report from 81 to 2. Approving 100 entries went from 206 to 8 queries.
+- Full Pest suite passed (274 tests; MySQL-only concurrency deferred to CI). Pint and serial PHPStan passed. Archive, unarchive and the restyled pages were checked in a browser with synthetic data.
