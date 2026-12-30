@@ -59,14 +59,18 @@ final readonly class TimeEntryService
     /** @param array<string, mixed> $data */
     public function update(Authenticatable $actor, TimeEntry $entry, array $data): TimeEntry
     {
-        $this->recording->authorize($actor, 'manual');
+        $type = $this->authorizeType($actor, $entry);
         $this->rateLimiter->consume($actor);
 
-        return DB::transaction(function () use ($actor, $entry, $data): TimeEntry {
+        return DB::transaction(function () use ($actor, $entry, $type, $data): TimeEntry {
             $user = $this->recording->lockActor($actor);
-            $locked = $this->lockManualEntry($entry, (int) $user->getKey());
+            $locked = $this->lockEditableEntry($entry, $type, (int) $user->getKey());
+            $previous = (int) $locked->getAttribute('duration_seconds');
 
             [$taskId, $day, $seconds, $note] = $this->manualFields($data);
+            if ($type === EntryType::Timer) {
+                $seconds = $this->timedSeconds($locked, $day, $seconds);
+            }
             $taskIds = array_unique([(int) $locked->getAttribute('task_id'), $taskId]);
             sort($taskIds);
             foreach ($taskIds as $id) {
@@ -80,7 +84,7 @@ final readonly class TimeEntryService
                 'duration_seconds' => $seconds,
                 'activity_note' => $note,
             ])->save();
-            $this->audit->record($user, $locked, 'updated');
+            $this->audit->record($user, $locked, 'updated', null, $previous === $seconds ? [] : ['previous_seconds' => $previous, 'seconds' => $seconds]);
 
             return $locked;
         }, 3);
@@ -88,25 +92,66 @@ final readonly class TimeEntryService
 
     public function delete(Authenticatable $actor, TimeEntry $entry): void
     {
-        $this->recording->authorize($actor, 'manual');
+        $type = $this->authorizeType($actor, $entry);
         $this->rateLimiter->consume($actor);
 
-        DB::transaction(function () use ($actor, $entry): void {
+        DB::transaction(function () use ($actor, $entry, $type): void {
             $user = $this->recording->lockActor($actor);
-            $locked = $this->lockManualEntry($entry, (int) $user->getKey());
+            $locked = $this->lockEditableEntry($entry, $type, (int) $user->getKey());
 
-            $this->recording->authorize($user, 'manual');
+            $this->recording->authorize($user, $type->value);
             $this->audit->record($user, $locked, 'deleted');
             $locked->delete();
         }, 3);
     }
 
-    private function lockManualEntry(TimeEntry $entry, int $userId): TimeEntry
+    /** Each entry type is corrected under the feature that recorded it. */
+    private function authorizeType(Authenticatable $actor, TimeEntry $entry): EntryType
+    {
+        $type = $entry->getAttribute('entry_type');
+
+        if (! $type instanceof EntryType) {
+            throw new AuthorizationException;
+        }
+
+        $this->recording->authorize($actor, $type->value);
+
+        return $type;
+    }
+
+    /**
+     * Timed activity keeps its day and may only be shortened. The form works in minutes, so an
+     * unchanged duration keeps the recorded seconds.
+     */
+    private function timedSeconds(TimeEntry $entry, CarbonImmutable $day, int $seconds): int
+    {
+        if ($day->toDateString() !== $entry->getAttribute('work_date')) {
+            throw ValidationException::withMessages(['work_date' => (string) __('timesheet::validation.timer_day')]);
+        }
+
+        $recorded = (int) $entry->getAttribute('duration_seconds');
+
+        if ($seconds === intdiv($recorded, 60) * 60) {
+            return $recorded;
+        }
+
+        $start = $entry->getAttribute('started_at');
+        $stop = $entry->getAttribute('stopped_at');
+        $timed = $start === null || $stop === null ? $recorded : $stop->getTimestamp() - $start->getTimestamp();
+
+        if ($seconds > $timed) {
+            throw ValidationException::withMessages(['duration' => (string) __('timesheet::validation.timer_duration')]);
+        }
+
+        return $seconds;
+    }
+
+    private function lockEditableEntry(TimeEntry $entry, EntryType $type, int $userId): TimeEntry
     {
         return TimeEntry::query()
             ->whereKey($entry->getKey())
             ->where('user_id', $userId)
-            ->where('entry_type', EntryType::Manual->value)
+            ->where('entry_type', $type->value)
             ->whereIn('status', [EntryStatus::Draft->value, EntryStatus::Returned->value])
             ->lockForUpdate()->first() ?? throw new AuthorizationException;
     }

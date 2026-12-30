@@ -521,3 +521,44 @@ it('groups document reminders for all of a client\'s services into one per inter
         expect($reminders())->toHaveCount(1);
     });
 });
+
+it('reminds a shared contact about each of their companies', function (): void {
+    withReminderFixture('2026-07-01', function (ReminderContext $ctx): void {
+        $second = Client::factory()->create(['name' => 'Second company']);
+        DB::table('timesheet_client_contacts')->insert(['client_id' => $second->getKey(), 'user_id' => $ctx->contact->getKey()]);
+        $service = ClientService::factory()->create(['client_id' => $second->getKey(), 'assigned_user_id' => $ctx->staff->getKey()]);
+        $cycle = ServiceCycle::factory()->create(['client_service_id' => $service->getKey()]);
+        foreach ([$ctx->cycle, $cycle] as $open) {
+            app(CycleContentService::class)->requestDocuments($ctx->staff, (int) $ctx->cycle->getKey(), [['document_type' => 'pan', 'label' => 'PAN']]);
+            if ($open->is($cycle)) {
+                DB::table('timesheet_document_requests')->where('id', DB::table('timesheet_document_requests')->max('id'))->update(['cycle_id' => $cycle->getKey()]);
+            }
+        }
+
+        foreach (['2026-07-04' => 2, '2026-07-05' => 0, '2026-07-07' => 2] as $day => $expected) {
+            Notification::fake();
+            $ctx->at($day);
+            runReminders();
+            $subjects = Notification::sent($ctx->contact, ServiceReminder::class)
+                ->filter(fn (ServiceReminder $n): bool => $n->type === ReminderType::ClientDocumentsRequested)->pluck('subjectId')->unique();
+            expect($subjects)->toHaveCount($expected);
+        }
+    });
+});
+
+it('retries a failed email without repeating the in-app notification', function (): void {
+    withReminderFixture('2026-07-13', function (ReminderContext $ctx): void {
+        config()->set('mail.default', 'smtp');
+        config()->set('mail.mailers.smtp', ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 1, 'timeout' => 1]);
+        runReminders();
+        runReminders();
+        expect(DatabaseNotification::query()->where('notifiable_id', $ctx->staff->getKey())->count())->toBe(1)
+            ->and(ReminderLog::query()->count())->toBe(0);
+
+        config()->set('mail.default', 'array');
+        runReminders();
+        expect(DatabaseNotification::query()->where('notifiable_id', $ctx->staff->getKey())->count())->toBe(1)
+            ->and(ReminderLog::query()->where('recipient_id', $ctx->staff->getKey())->count())->toBe(1)
+            ->and(app('mailer')->getSymfonyTransport()->messages())->toHaveCount(2);
+    });
+});

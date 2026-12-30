@@ -209,16 +209,25 @@ final readonly class ServiceReportService
 
         $hours = DB::table('timesheet_entries as e')
             ->join('timesheet_tasks as t', 't.id', '=', 'e.task_id')
-            ->join('timesheet_client_services as s', 's.project_id', '=', 't.project_id')
-            ->whereIn('s.id', $services->modelKeys())
+            ->whereIn('t.project_id', $this->services($f, anyAssignee: true)->select('project_id'))
+            ->when($f->assignedUserId, fn ($query, $id) => $query->where('e.user_id', $id))
             ->when($f->from, fn ($query, $from) => $query->where('e.work_date', '>=', $from))
             ->when($f->to, fn ($query, $to) => $query->where('e.work_date', '<=', $to))
-            ->groupBy('s.assigned_user_id')
-            ->selectRaw('s.assigned_user_id as staff_id, sum(e.duration_seconds) as seconds')
+            ->groupBy('e.user_id')
+            ->selectRaw('e.user_id as staff_id, sum(e.duration_seconds) as seconds')
             ->pluck('seconds', 'staff_id');
 
+        $others = app(HostUser::class)->model()->newQuery()->whereKey($hours->keys()->diff(array_keys($labels))->all())->get();
+
+        // Hours belong to whoever logged them, including reviewers and earlier assignees.
         foreach ($hours as $staffId => $total) {
-            $seconds[(int) $staffId] = (int) $total;
+            $key = (int) $staffId;
+            if (! isset($labels[$key])) {
+                $user = $others->find($key);
+                $labels[$key] = $user === null ? '#'.$key : HostUser::label($user);
+                $open[$key] = $delayed[$key] = $upcoming[$key] = 0;
+            }
+            $seconds[$key] = (int) $total;
         }
 
         asort($labels);
@@ -337,11 +346,11 @@ final readonly class ServiceReportService
     }
 
     /** @return Builder<ClientService> */
-    private function services(ServiceReportFilters $f): Builder
+    private function services(ServiceReportFilters $f, bool $anyAssignee = false): Builder
     {
         return ClientService::query()
             ->when($f->templateId, fn (Builder $query, int $id) => $query->where('template_id', $id))
-            ->when($f->assignedUserId, fn (Builder $query, int $id) => $query->where('assigned_user_id', $id))
+            ->when($anyAssignee ? null : $f->assignedUserId, fn (Builder $query, int $id) => $query->where('assigned_user_id', $id))
             ->when($f->clientId, fn (Builder $query, int $id) => $query->where('client_id', $id));
     }
 

@@ -12,7 +12,7 @@
                 </x-filament::button>
             @endif
 
-            @if(config('timesheet.features.manual') && $entry->entry_type === \Mebron\Timesheet\Enums\EntryType::Manual)
+            @if(config('timesheet.features.'.$entry->entry_type->value))
                 @if($policy->update($actor, $entry))
                     <x-filament::button size="sm" color="gray" wire:click="mountAction('editManual', {entry: {{ (int) $entry->getKey() }}})">
                         {{ __('timesheet::ui.edit_time') }}

@@ -6,10 +6,13 @@ namespace Mebron\Timesheet\Services\ClientServices\Reminders;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Notifications\Dispatcher;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Mebron\Timesheet\Contracts\Clock;
 use Mebron\Timesheet\Models\Services\ReminderLog;
 use Mebron\Timesheet\Models\Services\ReminderSnooze;
 use Mebron\Timesheet\Notifications\Services\ServiceReminder;
+use Ramsey\Uuid\Uuid;
 use Throwable;
 
 final readonly class ReminderDispatcher
@@ -54,7 +57,7 @@ final readonly class ReminderDispatcher
             }
 
             try {
-                $this->notifications->send($recipient, ServiceReminder::from($reminder));
+                $this->deliver($recipient, $reminder, implode('|', $log));
                 $sent++;
             } catch (Throwable $e) {
                 // Release the claim so a later run can retry; one failing recipient must not stop the rest.
@@ -64,6 +67,29 @@ final readonly class ReminderDispatcher
         }
 
         return $sent;
+    }
+
+    /**
+     * The notification id is derived from the log claim, so a retry after a failed email recognises the
+     * in-app notification that was already stored and only sends the email again.
+     */
+    private function deliver(Model $recipient, Reminder $reminder, string $claim): void
+    {
+        $notification = ServiceReminder::from($reminder);
+        $notification->id = Uuid::uuid5(Uuid::NAMESPACE_OID, $recipient::class.'|'.$claim)->toString();
+        $stored = method_exists($recipient, 'routeNotificationFor') ? $recipient->routeNotificationFor('database', $notification) : null;
+
+        if (! $stored instanceof MorphMany || ! $stored->whereKey($notification->id)->exists()) {
+            $this->notifications->send($recipient, $notification);
+
+            return;
+        }
+
+        $remaining = array_values(array_diff($notification->via($recipient), ['database']));
+
+        if ($remaining !== []) {
+            $this->notifications->sendNow($recipient, $notification, $remaining);
+        }
     }
 
     private function snoozed(mixed $recipientId, string $key): bool

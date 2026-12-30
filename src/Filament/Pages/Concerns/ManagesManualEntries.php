@@ -103,10 +103,11 @@ trait ManagesManualEntries
     private function manualEntry(array $arguments): TimeEntry
     {
         $actor = $this->actor();
-        app(RecordingScope::class)->authorize($actor, 'manual');
-
-        return TimeEntry::query()->where('user_id', $actor->getAuthIdentifier())
-            ->where('entry_type', EntryType::Manual->value)
+        $entry = TimeEntry::query()->where('user_id', $actor->getAuthIdentifier())
             ->findOrFail((int) ($arguments['entry'] ?? 0));
+        $type = $entry->getAttribute('entry_type');
+        app(RecordingScope::class)->authorize($actor, $type instanceof EntryType ? $type->value : EntryType::Manual->value);
+
+        return $entry;
     }
 }
